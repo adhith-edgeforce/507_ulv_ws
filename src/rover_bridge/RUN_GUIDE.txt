@@ -1,0 +1,154 @@
+==============================================================
+  ROVER BRIDGE — RUN GUIDE
+  cmd_vel → UART → ESP32
+==============================================================
+
+--------------------------------------------------------------
+  PREREQUISITES
+--------------------------------------------------------------
+- ROS2 Jazzy installed
+- rover_bridge package built (colcon build)
+- ESP32 flashed with main_rover_pocket.cpp (autonomous firmware)
+- UART wired: RPi5 GPIO14 (TX) → ESP32 D4 (GPIO4 RX1), GND → GND
+- RC transmitter ON, Armed (CH8), Auto mode (CH5)
+
+--------------------------------------------------------------
+  RUNNING ON RPi5 (TESTING)
+--------------------------------------------------------------
+
+You need 3 terminals:
+
+  Terminal 1 — Bridge node:
+    source /opt/ros/jazzy/setup.bash
+    source ~/ros2_ws/install/setup.bash
+    ros2 run rover_bridge cmd_vel_bridge
+
+  Terminal 2 — Keyboard teleop:
+    source /opt/ros/jazzy/setup.bash
+    ros2 run teleop_twist_keyboard teleop_twist_keyboard
+
+  Terminal 3 — ESP32 serial monitor (optional, for debugging):
+    ~/.platformio/penv/bin/pio device monitor -b 115200
+
+Keyboard controls (in Terminal 2):
+    u = forward + left       i = forward       o = forward + right
+    j = turn left            k = STOP          l = turn right
+    m = backward + left      , = backward      . = backward + right
+    q/z = increase/decrease max speed
+    w/x = increase/decrease max turn speed
+
+To stop: press 'k' in teleop, then Ctrl+C in both terminals.
+
+--------------------------------------------------------------
+  RUNNING WITH LAUNCH FILE (ALTERNATIVE)
+--------------------------------------------------------------
+
+  Terminal 1 — Launch bridge with preset parameters:
+    source /opt/ros/jazzy/setup.bash
+    source ~/ros2_ws/install/setup.bash
+    ros2 launch rover_bridge bridge_launch.py
+
+  Terminal 2 — Keyboard teleop:
+    source /opt/ros/jazzy/setup.bash
+    ros2 run teleop_twist_keyboard teleop_twist_keyboard
+
+--------------------------------------------------------------
+  CUSTOM PARAMETERS
+--------------------------------------------------------------
+
+Override parameters at launch:
+    ros2 run rover_bridge cmd_vel_bridge --ros-args \
+        -p serial_port:=/dev/ttyAMA0 \
+        -p baud_rate:=115200 \
+        -p max_speed:=1.0 \
+        -p max_yaw_rate:=1.0 \
+        -p timeout_ms:=500 \
+        -p send_rate_hz:=20.0
+
+  serial_port   — UART device path
+  baud_rate     — must match ESP32 (115200)
+  max_speed     — rover top speed in m/s (1.0 = passthrough for testing)
+  max_yaw_rate  — rover max rotation in rad/s (1.0 = passthrough for testing)
+  timeout_ms    — if no /cmd_vel in this time, sends stop (500ms default)
+  send_rate_hz  — packet send rate to ESP32 (20 Hz default)
+
+--------------------------------------------------------------
+  MOVING TO JETSON AGX (PRODUCTION)
+--------------------------------------------------------------
+
+Step 1 — Copy package to AGX:
+    scp -r ~/ros2_ws/src/rover_bridge <agx-user>@<agx-ip>:~/ros2_ws/src/
+
+Step 2 — On AGX, install dependencies:
+    sudo apt install python3-serial   (if not already installed)
+
+Step 3 — Build on AGX:
+    cd ~/ros2_ws
+    source /opt/ros/<distro>/setup.bash
+    colcon build --packages-select rover_bridge
+    source install/setup.bash
+
+Step 4 — Find AGX serial port:
+    ls /dev/ttyTHS*     (Jetson native UART, usually /dev/ttyTHS0)
+    ls /dev/ttyUSB*     (if using USB-to-serial adapter)
+
+Step 5 — Wire AGX to ESP32:
+    AGX UART TX  →  ESP32 D4 (GPIO4, RX1)
+    AGX GND      →  ESP32 GND
+    (check AGX voltage levels — may need 3.3V level shifter)
+
+Step 6 — Run with AGX serial port:
+    ros2 run rover_bridge cmd_vel_bridge --ros-args \
+        -p serial_port:=/dev/ttyTHS0
+
+Step 7 — With Nav2 (instead of keyboard teleop):
+    Nav2 publishes to /cmd_vel automatically.
+    Just run the bridge node — no teleop needed.
+    Set max_speed and max_yaw_rate to calibrated values:
+        -p max_speed:=2.0 \
+        -p max_yaw_rate:=3.14
+
+--------------------------------------------------------------
+  REBUILDING AFTER CODE CHANGES
+--------------------------------------------------------------
+
+    cd ~/ros2_ws
+    colcon build --packages-select rover_bridge
+    source install/setup.bash
+
+--------------------------------------------------------------
+  TROUBLESHOOTING
+--------------------------------------------------------------
+
+Bridge says "Permission denied" on serial port:
+    → Add user to dialout group: sudo usermod -aG dialout $USER
+    → Then logout and login again
+
+ESP32 shows AGX:DEAD even though bridge is running:
+    → Check wires: RPi5/AGX TX must go to ESP32 D4 (RX1)
+    → Check serial_port parameter matches actual device
+    → Check baud_rate matches (must be 115200)
+
+No /cmd_vel messages arriving:
+    → Verify teleop is running: ros2 topic echo /cmd_vel
+    → Make sure both terminals sourced ROS2 setup
+
+ESP32 shows AGX:OK but motors don't move:
+    → Check RC: must be Armed (CH8) + Auto mode (CH5)
+    → Check RC link is up
+
+--------------------------------------------------------------
+  SERIAL PROTOCOL REFERENCE
+--------------------------------------------------------------
+
+Format:   $CMD,<throttle>,<yaw>\n
+Baud:     115200 (8N1, no flow control)
+Rate:     20 Hz (every 50ms)
+Throttle: -1.000 to +1.000  (negative = reverse)
+Yaw:      -1.000 to +1.000  (negative = left, positive = right)
+
+Examples:
+    $CMD,0.000,0.000   → stopped
+    $CMD,0.500,0.000   → forward 50%, straight
+    $CMD,-0.700,0.300  → reverse 70%, turning right
+    $CMD,0.000,-1.000  → spin left (zero-radius)

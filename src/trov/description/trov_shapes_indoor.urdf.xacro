@@ -1,0 +1,509 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="mdx_ugv">
+  <xacro:include filename="$(find trov)/description/inertial_macros.xacro"/>
+
+  <!-- <link name="base_footprint"/> 
+  
+  <joint name="base_link_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+  </joint> -->
+  
+  <link name="base_link">
+    <visual>
+      <origin xyz="0.0 0.0 0.5" rpy="0.0 0.0 0.0"/>
+      <geometry>
+				<box size="${chassis_length} ${chassis_width} ${chassis_height}"/> 
+      </geometry>
+      <material name="Orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.5" rpy="0.0 0.0 0.0"/>
+      <geometry>
+				<box size="${chassis_length} ${chassis_width} ${chassis_height}"/> 
+      </geometry>
+    </collision>
+    <!-- <inertial>
+			<mass value="${chassis_mass}"/>
+			<inertia ixx="1e-3" ixy="0.0" ixz="0.0" iyy="1e-3" iyz="0.0" izz="1e-3"/>
+		</inertial> -->
+    <xacro:inertial_box chassis_mass="${chassis_mass}" chassis_length="${chassis_length}" chassis_width="${chassis_width}" chassis_height="${chassis_height}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <joint name="left_front_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="left_front_wheel"/>
+    <axis xyz="0 1.0 0"/>
+    <origin xyz="0.32 0.39 0.24" rpy="0.0 0.0 0.0"/>
+  </joint>
+
+  <link name="left_front_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="-1.57 0.0 0.0"/>
+      <geometry>
+				<cylinder length="${wheel_length}" radius="${wheel_radius}"/> 
+      </geometry>
+      <material name="Red"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="-1.57 0.0 0.0"/>
+      <geometry>
+				<cylinder length="0.03" radius="${wheel_radius}"/> 
+      </geometry>
+    </collision>
+    <xacro:inertial_cylinder wheel_mass="${wheel_mass}" wheel_length="${wheel_length}" wheel_radius="${wheel_radius}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+  <joint name="left_rear_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="left_rear_wheel"/>
+    <axis xyz="0 1.0 0"/>
+    <origin xyz="-0.32 0.39 0.24" rpy="0.0 0.0 0.0"/>
+  </joint>
+
+  <link name="left_rear_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="-1.57 0.0 0.0"/>
+      <geometry>
+				<cylinder length="${wheel_length}" radius="${wheel_radius}"/> 
+      </geometry>
+      <material name="Red"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="-1.57 0.0 0.0"/>
+      <geometry>
+				<cylinder length="0.03" radius="${wheel_radius}"/> 
+      </geometry>
+    </collision>
+    <xacro:inertial_cylinder wheel_mass="${wheel_mass}" wheel_length="${wheel_length}" wheel_radius="${wheel_radius}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+  <joint name="right_front_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="right_front_wheel"/>
+    <axis xyz="0.0 1.0 0"/>
+    <origin xyz="0.32 -0.39 0.24" rpy="0.0 0.0 0.0"/>
+  </joint>
+
+  <link name="right_front_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="-1.57 0.0 0.0"/>
+      <geometry>
+				<cylinder length="${wheel_length}" radius="${wheel_radius}"/> 
+      </geometry>
+      <material name="Red"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="-1.57 0.0 0.0"/>
+      <geometry>
+				<cylinder length="0.03" radius="${wheel_radius}"/> 
+      </geometry>
+    </collision>
+    <xacro:inertial_cylinder wheel_mass="${wheel_mass}" wheel_length="${wheel_length}" wheel_radius="${wheel_radius}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+
+  <joint name="right_rear_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="right_rear_wheel"/>
+    <axis xyz="0 1.0 0"/>
+    <origin xyz="-0.32 -0.39 0.24" rpy="0.0 0.0 0.0"/>
+  </joint>
+
+  <link name="right_rear_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="-1.57 0.0 0.0"/>
+      <geometry>
+				<cylinder length="${wheel_length}" radius="${wheel_radius}"/> 
+      </geometry>
+      <material name="Red"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="-1.57 0.0 0.0"/>
+      <geometry>
+				<cylinder length="0.03" radius="${wheel_radius}"/> 
+      </geometry>
+    </collision>
+    <xacro:inertial_cylinder wheel_mass="${wheel_mass}" wheel_length="${wheel_length}" wheel_radius="${wheel_radius}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+
+  <!-- <link name="camera_link">
+    <visual>  
+      <geometry>
+        <box size="${camera_length} ${camera_width} ${camera_height}"/>
+      </geometry>
+      <material name="Red"/>
+    </visual>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <origin xyz="0.6 0.0 0.69" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+  </joint>
+
+  <link name="camera_optical_frame"/>
+
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint> -->
+
+  <link name="lidar_link">
+    <visual>
+      <geometry>
+        <cylinder radius="${lidar_radius}" length="${lidar_length}"/>
+      </geometry>
+      <material name="Red"/>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="${lidar_radius}" length="${lidar_length}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Livox Mid-360S approximation (2026-11-02).
+       Mount: sensor bottom 0.59 m above ground, centred, at the old front
+       position x=0.6 (real robot: x=0.532), pitched 25 deg DOWN, connector
+       facing the rear (sensor +X = robot forward, manual p.19).
+       lidar_link = the sensor's measurement origin O, 47 mm above its bottom
+       along the tilted sensor Z: (0.047 sin25, 0, 0.047 cos25) = (0.020, 0, 0.043).
+       base_link is at ground level. -->
+  <joint name="lidar_joint" type="fixed">
+    <origin xyz="0.620 0 0.633" rpy="0 0.4363 0"/>
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+  </joint>
+
+  <gazebo reference="lidar_link">
+    <material>Gazebo/Red</material>
+    <sensor name="mid360s" type="gpu_lidar">
+      <pose>0 0 0 0 0 0</pose>
+      <visualize>true</visualize>
+      <update_rate>10.0</update_rate>
+      <lidar>
+        <scan>
+          <!-- Mid-360S is 360 deg, but the rear half is blocked by the cage on
+               this robot, so only the front 180 deg is simulated. -->
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-1.5708</min_angle>
+            <max_angle>1.5708</max_angle>
+          </horizontal>
+          <!-- Mid-360S vertical FOV -7 .. +52 deg (manual 2.1), in the sensor
+               frame; the 25 deg mount pitch is applied by lidar_joint.
+               32 rings ~ the manual's "similar to a 32-line lidar at 0.1 s".
+               360 x 32 = 11.5k pts/frame ~ half of ~200k pts/s at 10 Hz.
+               (Gazebo cannot reproduce Livox's non-repetitive pattern.) -->
+          <vertical>
+            <samples>32</samples>
+            <resolution>1</resolution>
+            <min_angle>-0.12217</min_angle>  <!-- -7 deg -->
+            <max_angle>0.90757</max_angle>   <!-- +52 deg -->
+          </vertical>
+        </scan>
+        <range>
+          <min>0.1</min>
+          <max>40.0</max>  <!-- 40 m @ 10% reflectivity (manual 2.1) -->
+          <resolution>0.01</resolution>
+        </range>
+        <point_cloud>true</point_cloud>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.02</stddev>  <!-- ~2 cm range precision (assumed, Mid-360 class) -->
+        </noise>
+      </lidar>
+      <topic>/airy/points</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+    </sensor>
+  </gazebo>
+
+  <joint name="gps_joint" type="fixed">
+    <origin xyz="0.0 0.0 0.75" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link = "gps_link"/>
+  </joint>
+
+  <link name="gps_link">
+    <visual>  
+      <geometry>
+        <cylinder radius="${gps_radius}" length="${gps_length}"/>
+      </geometry>
+      <material name="Green"/>
+    </visual>
+  </link>
+
+  <!-- <gazebo reference = "gps_link">
+    <sensor name="navsat" type="navsat">
+      <always_on>true</always_on>
+      <update_rate>10</update_rate>
+      <topic>/navsat/fix</topic>
+      <gz_frame_id>gps_link</gz_frame_id>
+      <navsat>
+        <position_sensing>
+          <horizontal>
+            <noise type="gaussian">
+              <mean>0.0</mean>
+              <stddev>1.5</stddev>
+            </noise>
+          </horizontal>
+          <vertical>
+            <noise type="gaussian">
+              <mean>0.0</mean>
+              <stddev>1.5</stddev>
+            </noise>
+          </vertical>
+        </position_sensing>
+      </navsat>
+    </sensor>    
+  </gazebo>  -->
+
+  <link name="imu_link">
+    <visual>
+      <geometry>
+        <box size="${imu_length} ${imu_width} ${imu_height}"/>
+      </geometry>
+      <material name="Green"/>
+    </visual>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.0 0.0 0.5" rpy="0.0 0.0 0.0"/>
+  </joint>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <always_on>true</always_on>
+      <update_rate>100.0</update_rate>
+      <visualize>true</visualize>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <topic>imu</topic>
+      <imu>
+        <angular_velocity>
+          <x>
+            <noise type="gaussian">
+              <mean>0.0</mean>
+              <stddev>2e-4</stddev>
+              <bias_mean>0.0000075</bias_mean>
+              <bias_stddev>0.0000008</bias_stddev>
+            </noise>
+          </x>
+          <y>
+            <noise type="gaussian">
+              <mean>0.0</mean>
+              <stddev>2e-4</stddev>
+              <bias_mean>0.0000075</bias_mean>
+              <bias_stddev>0.0000008</bias_stddev>
+            </noise>
+          </y>
+          <z>
+            <noise type="gaussian">
+              <mean>0.0</mean>
+              <stddev>2e-4</stddev>
+              <bias_mean>0.0000075</bias_mean>
+              <bias_stddev>0.0000008</bias_stddev>
+            </noise>
+          </z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x>
+            <noise type="gaussian">
+              <mean>0.0</mean>
+              <stddev>1.7e-2</stddev>
+              <bias_mean>0.1</bias_mean>
+              <bias_stddev>0.001</bias_stddev>
+            </noise>
+          </x>
+          <y>
+            <noise type="gaussian">
+              <mean>0.0</mean>
+              <stddev>1.7e-2</stddev>
+              <bias_mean>0.1</bias_mean>
+              <bias_stddev>0.001</bias_stddev>
+            </noise>
+          </y>
+          <z>
+            <noise type="gaussian">
+              <mean>0.0</mean>
+              <stddev>1.7e-2</stddev>
+              <bias_mean>0.1</bias_mean>
+              <bias_stddev>0.001</bias_stddev>
+            </noise>
+          </z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+  <gazebo>
+    <plugin name='gz::sim::systems::DiffDrive' filename='gz-sim-diff-drive-system'>
+      <left_joint>left_front_wheel_joint</left_joint>
+      <left_joint>left_rear_wheel_joint</left_joint>
+      <right_joint>right_front_wheel_joint</right_joint>
+      <right_joint>right_rear_wheel_joint</right_joint>      
+      <wheel_separation>0.78</wheel_separation>   
+      <!-- <wheel_separation>0.85</wheel_separation> -->
+      <!-- <wheel_radius>0.234</wheel_radius> -->
+      <wheel_diameter>0.468</wheel_diameter>
+      <max_linear_acceleration>10</max_linear_acceleration>
+      <min_linear_acceleration>-10</min_linear_acceleration>
+      <max_angular_acceleration>3.5</max_angular_acceleration>
+      <min_angular_acceleration>-3.5</min_angular_acceleration>
+      <max_linear_velocity>1.0</max_linear_velocity>
+      <min_linear_velocity>-1.0</min_linear_velocity>
+      <max_angular_velocity>0.5</max_angular_velocity>
+      <min_angular_velocity>-0.5</min_angular_velocity>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <odom_topic>odom</odom_topic>
+      <publish_odom>true</publish_odom>
+      <!-- odom->base_link TF: needed by scan_matcher use_odom (motion prior).
+           Published on gz /tf, which gz_bridge_indoor.yaml forwards to ROS /tf. -->
+      <publish_odom_tf>true</publish_odom_tf>
+      <odom_publisher_frequency>30</odom_publisher_frequency>
+      <tf_topic>/tf</tf_topic>
+      <topic>cmd_vel</topic>
+    </plugin>
+
+    <plugin filename="gz-sim-joint-state-publisher-system"
+      name="gz::sim::systems::JointStatePublisher">
+      <topic>joint_states</topic>
+      <joint_name>left_front_wheel_joint</joint_name>
+      <joint_name>right_front_wheel_joint</joint_name>
+      <joint_name>left_rear_wheel_joint</joint_name>
+      <joint_name>right_rear_wheel_joint</joint_name>
+      <update_rate>30</update_rate>
+    </plugin>
+  </gazebo>
+
+  <gazebo reference = "base_link">
+    <material>Gazebo/Orange</material>
+  </gazebo>
+
+  <gazebo reference = "left_front_wheel">
+   <material>Gazebo/Red</material>
+    <collision>
+      <surface>
+        <friction>
+          <ode>
+            <mu>10</mu>        <!-- Reduced static friction -->
+            <mu2>10</mu2>      <!-- Reduced dynamic friction -->
+            <kp>500000</kp>     <!-- Slightly lower -->
+            <kd>200</kd>        <!-- Increased damping -->
+          </ode>
+        </friction>
+        <contact>
+          <ode>
+            <min_depth>0.0001</min_depth>
+          </ode>
+        </contact>
+      </surface>
+    </collision>
+    <self_collide>false</self_collide>
+  </gazebo> 
+
+  <gazebo reference = "left_rear_wheel">
+   <material>Gazebo/Red</material>
+    <collision>
+      <surface>
+        <friction>
+          <ode>
+            <mu>10</mu>        <!-- Reduced static friction -->
+            <mu2>10</mu2>      <!-- Reduced dynamic friction -->
+            <kp>500000</kp>     <!-- Slightly lower -->
+            <kd>200</kd>        <!-- Increased damping -->
+          </ode>
+        </friction>
+        <contact>
+          <ode>
+            <min_depth>0.0001</min_depth>
+          </ode>
+        </contact>
+      </surface>
+    </collision>
+    <self_collide>false</self_collide>
+  </gazebo> 
+
+  <gazebo reference = "right_front_wheel">
+   <material>Gazebo/Red</material>
+    <collision>
+      <surface>
+        <friction>
+          <ode>
+            <mu>10</mu>        <!-- Reduced static friction -->
+            <mu2>10</mu2>      <!-- Reduced dynamic friction -->
+            <kp>500000</kp>     <!-- Slightly lower -->
+            <kd>200</kd>        <!-- Increased damping -->
+          </ode>
+        </friction>
+        <contact>
+          <ode>
+            <min_depth>0.0001</min_depth>
+          </ode>
+        </contact>
+      </surface>
+    </collision>
+    <self_collide>false</self_collide>
+  </gazebo> 
+
+  <gazebo reference = "right_rear_wheel">
+   <material>Gazebo/Red</material>
+    <collision>
+      <surface>
+        <friction>
+          <ode>
+            <mu>10</mu>        <!-- Reduced static friction -->
+            <mu2>10</mu2>      <!-- Reduced dynamic friction -->
+            <kp>500000</kp>     <!-- Slightly lower -->
+            <kd>200</kd>        <!-- Increased damping -->
+          </ode>
+        </friction>
+        <contact>
+          <ode>
+            <min_depth>0.0001</min_depth>
+          </ode>
+        </contact>
+      </surface>
+    </collision>
+    <self_collide>false</self_collide>
+  </gazebo> 
+
+  <gazebo reference = "mast_link">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+
+  <gazebo reference = "camera_link">
+    <material>Gazebo/Red</material>
+  </gazebo>
+
+  <gazebo reference = "lidar_link">
+    <material>Gazebo/Red</material>
+  </gazebo>
+
+  <gazebo reference = "imu_link">
+    <material>Gazebo/Green</material>
+  </gazebo>
+
+  <gazebo reference = "gps_link">
+    <material>Gazebo/Green</material>
+  </gazebo>
+
+</robot>

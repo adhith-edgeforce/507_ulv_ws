@@ -1,0 +1,60 @@
+# =============================================================================
+# ekf.yaml  --  single robot_localization EKF for TROV
+# =============================================================================
+# Fuses wheel odometry (/wheel/odom from rover_bridge) + external IMU
+# (imu/data from the hwt605 driver) into a continuous odom -> base_link
+# estimate. This EKF OWNS the odom -> base_link TF.
+#
+# This is the "dead-reckoning / wheel+imu" odometry option. It is one of three
+# interchangeable odometry sources (see also fastlio_odometry.launch.py and
+# pointlio_odometry.launch.py); exactly ONE of them runs at a time, and each
+# publishes the same contract:
+#     topic : /odometry/filtered   (nav_msgs/Odometry)
+#     TF    : odom -> base_link
+#
+# NOTE: this is a SINGLE EKF. We intentionally do NOT run a second "map"-frame
+# EKF here -- without a global source (GPS), lidar_localization_ros2 owns the
+# map -> odom TF instead. Re-introduce a global EKF only if GPS is added.
+# =============================================================================
+
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true              # ground rover -> planar
+    publish_tf: true              # this node owns odom -> base_link
+    publish_acceleration: false
+    print_diagnostics: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom             # local filter: output is in the odom frame
+
+    # --- Wheel odometry from the ESP32 bridge (rover_bridge -> /wheel/odom) ---
+    # State order:
+    #   [X, Y, Z,  roll, pitch, yaw,  Vx, Vy, Vz,  Vroll, Vpitch, Vyaw,  Ax, Ay, Az]
+    odom0: /wheel/odom
+    # Fuse forward velocity (Vx) and yaw-rate (Vyaw) from the encoders. Position
+    # and heading come from integration / the IMU, not raw wheel pose.
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, true,
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+
+    # --- External IMU (hwt605 -> imu/data) -----------------------------------
+    imu0: /imu/data
+    # Fuse absolute yaw and yaw-rate. Roll/pitch disabled for 2D operation.
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 20
+    imu0_remove_gravitational_acceleration: false

@@ -1,0 +1,100 @@
+# =============================================================================
+# collision_monitor_507.yaml -- 507 ULV collision monitor, Nav2 HUMBLE syntax
+# =============================================================================
+# Used only by live_nav_safe_bringup.launch.py, which starts its own monitor
+# node named collision_monitor_507 with this file. The collision_monitor section
+# in nav2_params.yaml is left untouched (and its node is never activated).
+#
+# Why a separate file: nav2_params.yaml was written for a newer Nav2. The
+# installed Humble 1.1.20 ignores "min_points" (it reads "max_points", default
+# 3), so its zones tripped on 4 points. Parameters in a node's own yaml also win
+# over launch SetParameter, so the zone shapes could not be overridden from the
+# launch file.
+#
+# Frame: base_link. x forward, y LEFT, origin at chassis centre, z = 0 at the
+# ground (lidar sensor bottom 0.590 m up, lidar_link 0.633 m up).
+# Footprint (nav2_params.yaml): x -0.7 .. 1.0 (bumper), y -0.7 .. 0.7.
+#
+# Humble max_points = the most points still allowed WITHOUT acting, so a zone
+# acts at max_points + 1 points (19 -> 20, 9 -> 10, the intent of the old yaml).
+#
+# The launch argument zones:=front|all picks the polygons list:
+#   front: PolygonStop, PolygonSlow        -- ahead of the bumper only (testing)
+#   all:   PolygonStopAll, PolygonSlowAll  -- all round, the old nav2_params shapes
+# =============================================================================
+collision_monitor_507:
+  ros__parameters:
+    use_sim_time: False
+    base_frame_id: "base_link"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "/cmd_vel"        # Nav2 controller + behaviors publish here
+    cmd_vel_out_topic: "/cmd_vel_safe"  # the bridge is remapped to read this
+    transform_tolerance: 2.0            # unchanged from nav2_params.yaml
+    source_timeout: 2.0                 # unchanged from nav2_params.yaml
+    stop_pub_timeout: 2.0               # unchanged from nav2_params.yaml
+
+    # Default list; the launch file overrides it from zones:=front|all.
+    polygons: ["PolygonStop", "PolygonSlow"]
+
+    # --- FRONT ONLY (zones:=front) -------------------------------------------
+    # Ahead of the bumper only, so nothing beside or behind the vehicle,
+    # including a person standing next to it, counts.
+    # 2026-11-11: the REAL bumper is at x ~0.75 (LiDAR x 0.552 + measured 0.2 m),
+    # not 1.0 as in the Nav2 footprint. With the near edge at 1.0 the first
+    # ~0.25 m in front of the bumper was in no zone (blind gap). The near edge is
+    # now 0.70 (bumper minus ~5 cm tolerance). No vehicle points were seen between
+    # x 0.6 and 1.0, so 0.70 does not see the vehicle itself. Old near edge: 1.0.
+    #
+    # 2026-11-12 TRIM (akash, per application): the zones were catching obstacles
+    # beside the vehicle (walls/kerbs/door edges) and reaching further ahead than
+    # needed. Side half-width pulled in to +-0.7 (flush with the real body +-0.7,
+    # was stop +-0.8 / slow +-0.9) and the forward far edges shortened: stop
+    # 1.3 -> 1.1 (now ~0.35 m ahead of the bumper), slow 1.6 -> 1.35 (~0.60 m
+    # ahead). Near edge 0.70 unchanged. Re-verify a box approach at mission speed
+    # (0.6 m/s): the stop margin ahead of the bumper is now tighter (0.35 m).
+    # Old shapes: stop [1.3,0.8,1.3,-0.8,0.7,-0.8,0.7,0.8], slow [1.6,0.9,1.6,-0.9,0.7,-0.9,0.7,0.9].
+    PolygonStop:
+      type: "polygon"
+      points: [1.1, 0.7, 1.1, -0.7, 0.7, -0.7, 0.7, 0.7]   # bumper .. ~0.35 m ahead, flush with body (+-0.7)
+      action_type: "stop"
+      max_points: 19
+      visualize: True
+      polygon_pub_topic: "polygon_stop"
+      enabled: True
+    PolygonSlow:
+      type: "polygon"
+      points: [1.35, 0.7, 1.35, -0.7, 0.7, -0.7, 0.7, 0.7]   # bumper .. ~0.60 m ahead, flush with body (+-0.7)
+      action_type: "slowdown"
+      slowdown_ratio: 0.5
+      max_points: 9
+      visualize: True
+      polygon_pub_topic: "polygon_slowdown"
+      enabled: True
+
+    # --- ALL ROUND (zones:=all), same shapes as nav2_params.yaml -------------
+    # Needed before missions: the delivery runner REVERSES on the return trip.
+    PolygonStopAll:
+      type: "polygon"
+      points: [1.3, 1.0, 1.3, -1.0, -1.0, -1.0, -1.0, 1.0]
+      action_type: "stop"
+      max_points: 19
+      visualize: True
+      polygon_pub_topic: "polygon_stop"
+      enabled: True
+    PolygonSlowAll:
+      type: "polygon"
+      points: [1.6, 1.2, 1.6, -1.2, -1.3, -1.2, -1.3, 1.2]
+      action_type: "slowdown"
+      slowdown_ratio: 0.5
+      max_points: 9
+      visualize: True
+      polygon_pub_topic: "polygon_slowdown"
+      enabled: True
+
+    observation_sources: ["pointcloud"]
+    pointcloud:
+      type: "pointcloud"
+      topic: "/livox/points"   # stays on the NX; never pull this to the laptop
+      min_height: 0.25         # metres above the ground (base_link z = 0)
+      max_height: 2.0
+      enabled: True

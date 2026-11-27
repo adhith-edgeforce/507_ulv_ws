@@ -1,0 +1,767 @@
+<?xml version="1.0" ?>
+<!--
+  Warehouse World with Doors and Exterior Walkway
+  Based on simple_warehouse — pure SDF primitives, no external model dependencies
+  Optimized for Ignition Gazebo Fortress on Jetson Orin
+  No robot model included — spawn separately via ros2 launch or gz service
+-->
+<sdf version="1.9">
+  <world name="warehouse_exterior">
+
+    <!-- ===================== PHYSICS ===================== -->
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.003</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <!-- ===================== PLUGINS ===================== -->
+    <plugin filename="libignition-gazebo-physics-system"
+            name="ignition::gazebo::systems::Physics">
+    </plugin>
+    <plugin filename="libignition-gazebo-sensors-system"
+            name="ignition::gazebo::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="libignition-gazebo-user-commands-system"
+            name="ignition::gazebo::systems::UserCommands">
+    </plugin>
+    <plugin filename="libignition-gazebo-scene-broadcaster-system"
+            name="ignition::gazebo::systems::SceneBroadcaster">
+    </plugin>
+    <plugin filename="libignition-gazebo-imu-system.so"
+            name="ignition::gazebo::systems::Imu">
+    </plugin>
+    <plugin filename="libignition-gazebo-navsat-system"
+            name="ignition::gazebo::systems::NavSat">
+    </plugin>
+
+    <!-- ===================== LIGHTING ===================== -->
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- ===================== GROUND PLANE ===================== -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>120 120</size>
+            </plane>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>120 120</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.45 0.45 0.42 1</ambient>
+            <diffuse>0.45 0.45 0.42 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== WAREHOUSE INNER WALLS ===================== -->
+    <!--
+      Warehouse: 40m x 40m centered at origin
+      X: -20 to +20,  Y: -20 to +20
+      Wall height: 10m, thickness: 0.2m
+
+      DOORS (4m wide, 5m tall gap):
+        Front wall (Y=+20): X = -2 to +2
+        Back  wall (Y=-20): X = -2 to +2
+    -->
+
+    <!-- BACK WALL (Y=-20) left segment: X from -20 to -2 → center=-11, size=18 -->
+    <model name="wall_back_left">
+      <static>true</static>
+      <pose>-11 -20 5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>18 0.2 10</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>18 0.2 10</size></box></geometry>
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- BACK WALL (Y=-20) right segment: X from +2 to +20 → center=+11, size=18 -->
+    <model name="wall_back_right">
+      <static>true</static>
+      <pose>11 -20 5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>18 0.2 10</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>18 0.2 10</size></box></geometry>
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- BACK WALL door lintel: above 5m door, from z=5 to z=10 → center z=7.5, height=5 -->
+    <model name="wall_back_lintel">
+      <static>true</static>
+      <pose>0 -20 7.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>4 0.2 5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>4 0.2 5</size></box></geometry>
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- FRONT WALL (Y=+20) left segment -->
+    <model name="wall_front_left">
+      <static>true</static>
+      <pose>-11 20 5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>18 0.2 10</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>18 0.2 10</size></box></geometry>
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- FRONT WALL (Y=+20) right segment -->
+    <model name="wall_front_right">
+      <static>true</static>
+      <pose>11 20 5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>18 0.2 10</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>18 0.2 10</size></box></geometry>
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- FRONT WALL door lintel -->
+    <model name="wall_front_lintel">
+      <static>true</static>
+      <pose>0 20 7.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>4 0.2 5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>4 0.2 5</size></box></geometry>
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- LEFT WALL (X=-20) full -->
+    <model name="wall_left">
+      <static>true</static>
+      <pose>-20 0 5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.2 40 10</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.2 40 10</size></box></geometry>
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- RIGHT WALL (X=+20) full -->
+    <model name="wall_right">
+      <static>true</static>
+      <pose>20 0 5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.2 40 10</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.2 40 10</size></box></geometry>
+          <material>
+            <ambient>0.7 0.7 0.7 1</ambient>
+            <diffuse>0.7 0.7 0.7 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== DOOR FRAME POSTS ===================== -->
+    <!-- Back door left post -->
+    <model name="door_back_post_left">
+      <static>true</static>
+      <pose>-2.15 -19.9 2.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.3 0.3 5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.3 0.3 5</size></box></geometry>
+          <material>
+            <ambient>0.35 0.28 0.2 1</ambient>
+            <diffuse>0.35 0.28 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Back door right post -->
+    <model name="door_back_post_right">
+      <static>true</static>
+      <pose>2.15 -19.9 2.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.3 0.3 5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.3 0.3 5</size></box></geometry>
+          <material>
+            <ambient>0.35 0.28 0.2 1</ambient>
+            <diffuse>0.35 0.28 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Front door left post -->
+    <model name="door_front_post_left">
+      <static>true</static>
+      <pose>-2.15 19.9 2.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.3 0.3 5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.3 0.3 5</size></box></geometry>
+          <material>
+            <ambient>0.35 0.28 0.2 1</ambient>
+            <diffuse>0.35 0.28 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Front door right post -->
+    <model name="door_front_post_right">
+      <static>true</static>
+      <pose>2.15 19.9 2.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.3 0.3 5</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.3 0.3 5</size></box></geometry>
+          <material>
+            <ambient>0.35 0.28 0.2 1</ambient>
+            <diffuse>0.35 0.28 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== EXTERIOR PERIMETER WALLS ===================== -->
+    <!--
+      Exterior boundary: 8m outside warehouse walls
+      Exterior X: -28 to +28,  Y: -28 to +28
+      Wall height: 3m (shorter boundary/compound wall)
+      Gaps at Y=±28 aligned with warehouse doors (X: -2 to +2)
+    -->
+
+    <!-- EXT BACK WALL (Y=-28) left: X from -28 to -2 → center=-15, size=26 -->
+    <model name="ext_wall_back_left">
+      <static>true</static>
+      <pose>-15 -28 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>26 0.2 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>26 0.2 3</size></box></geometry>
+          <material>
+            <ambient>0.55 0.53 0.5 1</ambient>
+            <diffuse>0.55 0.53 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- EXT BACK WALL (Y=-28) right: X from +2 to +28 → center=+15, size=26 -->
+    <model name="ext_wall_back_right">
+      <static>true</static>
+      <pose>15 -28 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>26 0.2 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>26 0.2 3</size></box></geometry>
+          <material>
+            <ambient>0.55 0.53 0.5 1</ambient>
+            <diffuse>0.55 0.53 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- EXT FRONT WALL (Y=+28) left -->
+    <model name="ext_wall_front_left">
+      <static>true</static>
+      <pose>-15 28 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>26 0.2 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>26 0.2 3</size></box></geometry>
+          <material>
+            <ambient>0.55 0.53 0.5 1</ambient>
+            <diffuse>0.55 0.53 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- EXT FRONT WALL (Y=+28) right -->
+    <model name="ext_wall_front_right">
+      <static>true</static>
+      <pose>15 28 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>26 0.2 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>26 0.2 3</size></box></geometry>
+          <material>
+            <ambient>0.55 0.53 0.5 1</ambient>
+            <diffuse>0.55 0.53 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- EXT LEFT WALL (X=-28) full -->
+    <model name="ext_wall_left">
+      <static>true</static>
+      <pose>-28 0 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.2 56 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.2 56 3</size></box></geometry>
+          <material>
+            <ambient>0.55 0.53 0.5 1</ambient>
+            <diffuse>0.55 0.53 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- EXT RIGHT WALL (X=+28) full -->
+    <model name="ext_wall_right">
+      <static>true</static>
+      <pose>28 0 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.2 56 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.2 56 3</size></box></geometry>
+          <material>
+            <ambient>0.55 0.53 0.5 1</ambient>
+            <diffuse>0.55 0.53 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== INTERIOR — STORAGE RACKS ===================== -->
+    <model name="rack_1">
+      <static>true</static>
+      <pose>-10 -10 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>5 1 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>5 1 3</size></box></geometry>
+          <material>
+            <ambient>0.8 0.6 0.3 1</ambient>
+            <diffuse>0.8 0.6 0.3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_2">
+      <static>true</static>
+      <pose>10 -10 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>5 1 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>5 1 3</size></box></geometry>
+          <material>
+            <ambient>0.8 0.6 0.3 1</ambient>
+            <diffuse>0.8 0.6 0.3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_3">
+      <static>true</static>
+      <pose>-10 10 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>5 1 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>5 1 3</size></box></geometry>
+          <material>
+            <ambient>0.8 0.6 0.3 1</ambient>
+            <diffuse>0.8 0.6 0.3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_4">
+      <static>true</static>
+      <pose>10 10 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>5 1 3</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>5 1 3</size></box></geometry>
+          <material>
+            <ambient>0.8 0.6 0.3 1</ambient>
+            <diffuse>0.8 0.6 0.3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== INTERIOR — PALLETS ===================== -->
+    <model name="pallet_1">
+      <static>true</static>
+      <pose>5 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>1.2 1.2 1</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>1.2 1.2 1</size></box></geometry>
+          <material>
+            <ambient>0.6 0.4 0.2 1</ambient>
+            <diffuse>0.6 0.4 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="pallet_2">
+      <static>true</static>
+      <pose>-5 5 0.5 0 0 0.5</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>1.2 1.2 1</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>1.2 1.2 1</size></box></geometry>
+          <material>
+            <ambient>0.6 0.4 0.2 1</ambient>
+            <diffuse>0.6 0.4 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="pallet_3">
+      <static>true</static>
+      <pose>-5 -5 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>1.2 1.2 1</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>1.2 1.2 1</size></box></geometry>
+          <material>
+            <ambient>0.6 0.4 0.2 1</ambient>
+            <diffuse>0.6 0.4 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== INTERIOR — STRUCTURAL COLUMNS ===================== -->
+    <model name="column_1">
+      <static>true</static>
+      <pose>-15 -15 4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.3</radius><length>8</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.3</radius><length>8</length></cylinder></geometry>
+          <material>
+            <ambient>0.5 0.5 0.5 1</ambient>
+            <diffuse>0.5 0.5 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="column_2">
+      <static>true</static>
+      <pose>15 -15 4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.3</radius><length>8</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.3</radius><length>8</length></cylinder></geometry>
+          <material>
+            <ambient>0.5 0.5 0.5 1</ambient>
+            <diffuse>0.5 0.5 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="column_3">
+      <static>true</static>
+      <pose>-15 15 4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.3</radius><length>8</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.3</radius><length>8</length></cylinder></geometry>
+          <material>
+            <ambient>0.5 0.5 0.5 1</ambient>
+            <diffuse>0.5 0.5 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="column_4">
+      <static>true</static>
+      <pose>15 15 4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.3</radius><length>8</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.3</radius><length>8</length></cylinder></geometry>
+          <material>
+            <ambient>0.5 0.5 0.5 1</ambient>
+            <diffuse>0.5 0.5 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== EXTERIOR PROPS ===================== -->
+    <!-- Barrel cluster — left exterior -->
+    <model name="ext_barrel_1">
+      <static>true</static>
+      <pose>-23 -5 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.3</radius><length>0.8</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.3</radius><length>0.8</length></cylinder></geometry>
+          <material>
+            <ambient>0.6 0.3 0.1 1</ambient>
+            <diffuse>0.6 0.3 0.1 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="ext_barrel_2">
+      <static>true</static>
+      <pose>-23.8 -5 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.3</radius><length>0.8</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.3</radius><length>0.8</length></cylinder></geometry>
+          <material>
+            <ambient>0.6 0.3 0.1 1</ambient>
+            <diffuse>0.6 0.3 0.1 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Dumpster — right exterior -->
+    <model name="ext_dumpster">
+      <static>true</static>
+      <pose>24 8 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>2 1 1</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>2 1 1</size></box></geometry>
+          <material>
+            <ambient>0.1 0.4 0.1 1</ambient>
+            <diffuse>0.1 0.4 0.1 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Lamp posts at exterior corners -->
+    <model name="ext_lamppost_sw">
+      <static>true</static>
+      <pose>-26 -26 3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.08</radius><length>6</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.08</radius><length>6</length></cylinder></geometry>
+          <material>
+            <ambient>0.3 0.3 0.3 1</ambient>
+            <diffuse>0.3 0.3 0.3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="ext_lamppost_se">
+      <static>true</static>
+      <pose>26 -26 3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.08</radius><length>6</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.08</radius><length>6</length></cylinder></geometry>
+          <material>
+            <ambient>0.3 0.3 0.3 1</ambient>
+            <diffuse>0.3 0.3 0.3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="ext_lamppost_nw">
+      <static>true</static>
+      <pose>-26 26 3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.08</radius><length>6</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.08</radius><length>6</length></cylinder></geometry>
+          <material>
+            <ambient>0.3 0.3 0.3 1</ambient>
+            <diffuse>0.3 0.3 0.3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="ext_lamppost_ne">
+      <static>true</static>
+      <pose>26 26 3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><cylinder><radius>0.08</radius><length>6</length></cylinder></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.08</radius><length>6</length></cylinder></geometry>
+          <material>
+            <ambient>0.3 0.3 0.3 1</ambient>
+            <diffuse>0.3 0.3 0.3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+  
+  <!-- ===================== WAREHOUSE ROOF ===================== -->
+<!--
+  Covers inner warehouse only: 40m x 40m footprint (X: -20..+20, Y: -20..+20)
+  Sits flush on top of inner walls at z=10
+  Thickness: 0.3m → center z = 10.15
+-->
+    <model name="warehouse_roof">
+      <static>true</static>
+      <pose>0 0 10.15 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box><size>40 40 0.3</size></box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box><size>40 40 0.3</size></box>
+          </geometry>
+          <material>
+            <ambient>0.55 0.55 0.55 1</ambient>
+            <diffuse>0.55 0.55 0.55 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>    
+
+  </world>
+</sdf>

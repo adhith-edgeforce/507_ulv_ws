@@ -1,0 +1,19 @@
+[Unit]
+Description=CCTV recording system (recorder + API + retention)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# --- EDIT THESE THREE LINES for your Jetson ---
+User=nvidia
+WorkingDirectory=/home/nvidia/507_cam_rec
+ExecStart=/bin/bash /home/nvidia/507_cam_rec/run.sh
+# ----------------------------------------------
+Restart=always
+RestartSec=5
+KillSignal=SIGINT          # lets the recorder finalize the last clip on stop
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

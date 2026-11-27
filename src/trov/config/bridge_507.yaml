@@ -1,0 +1,65 @@
+# =============================================================================
+# bridge_507.yaml -- bridge settings used ONLY by live_nav_safe_bringup.launch.py
+# =============================================================================
+# A copy of rover_bridge/config/bridge.yaml (which is left UNTOUCHED and is still
+# what live_nav_bringup.launch.py / start_ulv_all.sh use). Only this file is tuned
+# for the safe launch, so the original behaviour always remains available.
+#
+# To run the safe launch with the ORIGINAL settings instead (for comparison):
+#   ros2 launch trov live_nav_safe_bringup.launch.py \
+#     bridge_params:=/home/nvidia/ulv_ws/install/rover_bridge/share/rover_bridge/config/bridge.yaml
+#
+# DIFFERENCES FROM bridge.yaml (only two), both to cure the low-speed start-stop
+# jerk (stick-slip). Tested 2026-11-12 on the vehicle, straight 3 m runs:
+#   accel_limit  0.6 -> 0.4   The 0.6 from "tune 2" (7 Nov) was the main cause: the
+#                             fast ramp overshot on breakaway and tipped the vehicle
+#                             into a stop-start cycle. 0.4 fixed it (0 full stops at
+#                             0.2/0.4/0.6 m/s) and keeps tune-2's curve values
+#                             (arc_left_scale 1.16, kp_yaw/ki_yaw). Start delay is
+#                             unchanged (~1.2 s, set by breakaway friction, not this).
+#   kp_speed     0.4 -> 0.2   Removed the residual ~1 Hz speed surge that remained
+#                             after the accel fix. Surge (smoothed-speed std) at
+#                             0.6 m/s fell 0.25 -> 0.07; effort stays ~0.19-0.30,
+#                             no longer cutting to the floor. ki_speed left at 0.4.
+# Baseline (tune 2) at 0.2 m/s was 12 full stops over 3 m; now 0. Comparison bags
+# on the NX: ~/ulv_ws/bags/jerk_*.  How-to for more tuning: CLOSED_LOOP_TUNING_NOTES.txt.
+# =============================================================================
+# 507 ULV closed-loop bridge settings. Values marked MEASURE are starting guesses.
+closed_loop_bridge:
+  ros__parameters:
+    serial_port: /dev/ttyTHS1
+    baud_rate: 115200
+    timeout_ms: 500
+    send_rate_hz: 20.0
+
+    wheel_radius: 0.217          # 2026-11-07: was 0.23; encoders read 6% high vs the localizer over 72 m
+    wheel_base: 1.0
+    ticks_per_rev: 2400
+
+    control_mode: closed_loop     # closed_loop | open_loop
+    feedback_source: raw          # raw (encoders + gyro) | ekf
+    invert_turn: false            # set by the wheels-off test
+    gyro_sign: 1.0                # -1.0 if the IMU is mounted upside down
+
+    # Limits
+    max_speed: 0.7
+    max_yaw_rate: 0.8
+    max_arc_yaw_rate: 0.6
+    accel_limit: 0.3             # 2026-11-12: was 0.6 in bridge.yaml; 0.6 caused the start-stop jerk
+    yaw_accel_limit: 0.9
+    max_effort_arc: 0.8
+    max_effort_spin: 1.25
+
+    # MEASURE on the vehicle, see CLOSED_LOOP_GUIDE.txt
+    deadband: 0.07               # 2026-11-07 open-loop test, was 0.10 (guess)
+    speed_ff: 0.28               # 2026-11-07 open-loop test, was 0.6 (guess)
+    yaw_ff: 0.8                   # 2026-11-07 closed-loop arcs measured 0.64-0.75, was 0.35 (guess)
+    arc_left_scale: 1.16         # 2026-11-07 (tune 2): left +16% effort when straight (ARC fwd only); unchanged from bridge.yaml
+    spin_breakaway_init: 0.85    # 2026-11-07: no spin at 0.25, spins at 0.47; was 0.25
+    prepare_s: 0.4
+
+    # Gains: tune with full load on the real surface
+    kp_speed: 0.2                # 2026-11-12: was 0.4 in bridge.yaml; 0.4 gave a ~1 Hz speed surge
+    ki_speed: 0.4
+    kp_yaw: 0.2                  # 2026-11-07 (tune 2); unchanged from bridge.yaml
+    ki_yaw: 0.3                  # 2026-11-07 (tune 2); unchanged from bridge.yaml

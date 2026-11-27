@@ -1,0 +1,17 @@
+# top level: ignore everything except extras, src and the dependency list
+/*
+!/.gitignore
+!/extras/
+!/src/
+!/ulv_deps.repos
+
+# inside src: only your own packages (third-party ones come from ulv_deps.repos)
+/src/*
+!/src/trov/
+!/src/rover_bridge/
+
+# junk
+__pycache__/
+*.pyc
+*.ORIGINAL_*
+!/README.md

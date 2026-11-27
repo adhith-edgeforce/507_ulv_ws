@@ -1,0 +1,15 @@
+[Unit]
+Description=507 ULV stack launcher (Mission Control UI backend)
+After=network.target
+
+[Service]
+Type=simple
+User=nvidia
+Environment=HOME=/home/nvidia
+WorkingDirectory=/home/nvidia
+ExecStart=/usr/bin/python3 /home/nvidia/ulv_launcher/launcher.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,317 @@
+507 ULV - CLOSED-LOOP BRIDGE TUNING NOTES
+Node: closed_loop_bridge
+Settings file: src/rover_bridge/config/bridge.yaml
+Written: 5 Nov 2026
+
+STATUS: every default below is a starting guess. Nothing has been tuned on the
+real vehicle. Keep the RC transmitter in hand during every test.
+
+
+1. HOW TO CHANGE A VALUE
+
+  1. Edit config/bridge.yaml. A parameter that is not listed there can be added
+     under ros__parameters with the same name.
+  2. Restart the bridge. Values are read only at startup, so "ros2 param set"
+     has no effect on a running bridge. If the workspace was built with
+     --symlink-install, no rebuild is needed. If not, rebuild rover_bridge.
+  3. Change ONE value at a time, by about 20-30%.
+  4. Repeat the same test and compare.
+
+Useful for comparing runs:
+  ros2 topic echo /drive/status
+  ros2 bag record /cmd_vel /drive/debug /drive/status /imu/data /wheel/odom
+
+/drive/debug order:
+  v_ref, v_meas, w_ref, w_meas, left, right, throttle, yaw
+  v = forward speed (m/s), w = turn rate (rad/s)
+  ref = what the controller wants, meas = what the vehicle is doing
+  left, right = output to each side, from 0 to 1 (1 = full 3.3 V on the DAC)
+
+
+2. THE IDEA IN ONE PICTURE
+
+Think of a car with cruise control:
+
+  output = FEEDFORWARD + P + I
+
+  FEEDFORWARD  "I know roughly how much pedal this speed needs."
+               Applied at once, with no error needed.
+  P            "I am 0.1 m/s too slow right now, press harder."
+  I            "I have been slow for a while, keep adding pedal."
+               This is what copes with load, slopes and rough ground.
+
+A good feedforward does most of the work and P and I only correct the rest.
+With no feedforward the vehicle must fall behind before it reacts at all.
+
+
+3. max_speed AND max_yaw_rate: "JUST SET IT"?
+
+Mostly yes. They are hard caps on what the bridge accepts. Five catches:
+
+  a. Nav2 asks for its own speed. It is a cap, not a target.
+     desired_linear_vel (0.6) and rotate_to_heading_angular_vel (0.5) in
+     nav2_params.yaml decide what is requested. Raising max_speed above 0.6
+     changes nothing unless Nav2 is raised too.
+
+  b. Keep Nav2 at or below these caps.
+     If Nav2 asks for 0.6 m/s and max_speed is 0.3, speed is cut but the turn
+     rate is not, so the vehicle turns tighter than Nav2 planned.
+     Also check min_approach_linear_velocity (0.5) and
+     regulated_linear_scaling_min_speed (0.25), which are Nav2 speeds too.
+
+  c. The vehicle must be able to reach it.
+     If max_effort_arc is too low the speed is never reached however high
+     max_speed is. The same applies to max_effort_spin and max_yaw_rate.
+
+  d. It limits the request, not physics.
+     A brief overshoot is possible, because the vehicle can only coast down.
+     In simulation the worst case was about 0.04-0.10 above the target.
+
+  e. In open_loop it changes the meaning of the command.
+     Effort = linear.x / max_speed, and yaw effort = angular.z / max_yaw_rate.
+     So at max_speed 0.7, linear.x 0.35 means effort 0.5.
+     Remember this when measuring deadband in open_loop.
+
+Also note max_arc_yaw_rate: this is the cap while driving. max_yaw_rate only
+sets the in-place spin cap (and the overall limit).
+
+
+4. WHERE TO START (first day values)
+
+Change these in bridge.yaml before the first closed-loop drive:
+
+  max_speed: 0.3            Slow enough to react
+  max_yaw_rate: 0.4
+  max_arc_yaw_rate: 0.3
+  max_effort_arc: 0.5       Limits how hard a mistake can push
+  max_effort_spin: 0.6
+  ki_speed: 0.05            Nearly off, so P can be judged on its own
+  ki_yaw: 0.05
+
+For these low-speed tests, publish commands by hand. For Nav2 tests, first lower
+desired_linear_vel and the other Nav2 speeds to match (see 3b).
+
+
+5. TUNING ORDER
+
+Do these in order. Each step relies on the one before it.
+
+  Step 1  Signs: invert_turn, gyro_sign (see CLOSED_LOOP_GUIDE.txt)
+  Step 2  Measure: deadband, spin_breakaway_init, prepare_s
+  Step 3  Feedforward: speed_ff, then yaw_ff
+  Step 4  Speed loop: kp_speed, then ki_speed
+  Step 5  Turn loop in ARC: kp_yaw, then ki_yaw
+  Step 6  Check SPIN with the same turn gains, then spin settings
+  Step 7  Confirm empty AND full load, then raise limits slowly
+
+Do steps 2 to 6 at full load on the real surface. That is the hard case.
+
+
+6. THE MEASURED VALUES
+
+Run drive_monitor first, see CLOSED_LOOP_GUIDE.txt step 2B. It suggests max_speed
+and max_yaw_rate, and checks the encoders. It cannot measure the values in this
+section yet, because it cannot see effort. The options are listed at the top of
+rover_bridge/drive_monitor.py.
+
+deadband (default 0.10)
+  What: effort at which the vehicle just starts rolling. ARC only.
+  How the bridge uses it: output = deadband + (1 - deadband) x effort.
+  Measure: in open_loop, raise linear.x slowly until it rolls. Then
+           deadband = linear.x / max_speed.
+  Too HIGH: lurches at low speed and feels twitchy near zero.
+  Too LOW:  hesitates before moving, and small corrections do nothing.
+  Start: the measured value, or slightly below it.
+
+spin_breakaway_init (default 0.25)
+  What: effort to start a spin. Only the starting guess: the bridge learns the
+        real value while running, but forgets it on restart.
+  Measure: in open_loop, raise angular.z slowly until it rotates. Then
+           value = angular.z / max_yaw_rate.
+  Too HIGH: the first spin jolts.
+  Too LOW:  the first spin is slow to start. Spins after that improve.
+  /drive/status shows the learned value as breakaway=. A higher value means a
+  heavier load or a harder surface. Use it to set this default.
+
+prepare_s (default 0.4)
+  What: wait after releasing the brake before driving.
+  Measure: time the brake opening, then add a little.
+  Too HIGH: a slow pause before every start and before every spin.
+  Too LOW:  motors drive against a brake that is still closing or opening.
+
+
+7. FEEDFORWARD
+
+speed_ff (default 0.6)
+  What: effort needed for each 1 m/s. "How much pedal for this speed."
+  Measure: drive steadily with closed loop running, then take from /drive/debug:
+           output = average of left and right
+           speed_ff = (output - deadband) / ((1 - deadband) x speed)
+           Example: output 0.40, deadband 0.10, speed 0.5 m/s
+                    (0.40 - 0.10) / (0.90 x 0.5) = 0.67
+  Too HIGH: jumps ahead of the target when pulling away, then coasts back.
+  Too LOW:  lags behind while speeding up, then catches up late.
+  Note: this vehicle cannot brake actively, so slightly LOW is safer than HIGH.
+
+yaw_ff (default 0.35)
+  What: left/right effort difference for each 1 rad/s while driving. ARC only.
+        "How much harder the outer side pushes for this turn rate."
+        SPIN does not use it.
+  Measure: hold a steady curve in closed loop, then:
+           difference = (right - left) / 2, ignoring sign
+           yaw_ff = difference / ((1 - deadband) x turn rate)
+           Example: left 0.30, right 0.50, deadband 0.10, 0.2 rad/s
+                    0.10 / (0.90 x 0.2) = 0.56
+  Too HIGH: turns in sharply at the start of a curve, or weaves on the path.
+  Too LOW:  slow into curves and runs wide, then I catches up late.
+  Load: the right value rises with load. Set it for your usual load and let
+        ki_yaw handle the rest.
+
+
+8. PI GAINS
+
+kp_speed (default 0.4)
+  What: push for each 1 m/s of speed error, right now.
+  Raise: reaches the target faster, but too high gives surging.
+  Lower: smoother and slower, but too low feels sluggish.
+  Tune: raise until speed starts to surge, then use half of that value.
+
+ki_speed (default 0.4)
+  What: how quickly lasting speed error is removed.
+  Raise: removes a steady error faster and copes with load and slopes better,
+         but too high gives slow surging.
+  Lower: calmer, but it may sit below the target for a long time.
+  Tune: raise until it reaches the target in about 2 seconds with no surge.
+
+kp_yaw (default 0.3)
+  What: same as kp_speed, for turn rate. SHARED by ARC and SPIN.
+  Raise: tighter path following, but too high gives weaving or a spin that
+         pulses. Chain slack makes this likely.
+  Lower: calmer, but looser path following.
+
+ki_yaw (default 0.5)
+  What: how quickly lasting turn error is removed. SHARED by ARC and SPIN.
+        This is the main way the controller copes with heavy loads when turning.
+  Raise: holds the turn rate better under load, but too high gives overshoot
+         when a spin ends.
+  Lower: calmer, but under load it will turn slower than asked.
+
+  If one value cannot suit both ARC and SPIN, separate spin gains are a small
+  code change.
+
+
+9. LIMITS
+
+max_effort_arc (default 0.7), max_effort_spin (default 0.8)
+  What: cap on output, as a share of full voltage.
+  Raise: more force available, needed for heavy loads. A mistake pushes harder,
+         and motors and chains work harder.
+  Lower: gentler and safer, but may stall under load.
+  Note: ARC_STALL or SPIN_STALL with a working vehicle usually means raise this.
+
+accel_limit (default 0.4 m/s^2)
+  Raise: pulls away faster, but with more jerk and chain shock.
+  Lower: smoother, with less wheel slip, but slower to respond.
+  Note: does not control slowing down. The vehicle only coasts.
+
+yaw_accel_limit (default 1.0 rad/s^2)
+  Raise: turn rate changes faster, with more overshoot under load.
+  Lower: smoother turns, with less overshoot.
+
+max_arc_yaw_rate (default 0.6 rad/s)
+  Raise: tighter curves while driving.
+  Lower: gentler curves. Nav2 will rely more on stopping and spinning.
+
+Note on arcs: turn effort cannot exceed forward effort. At low speed the vehicle
+cannot turn sharply in an arc. This is on purpose, so steering never adds speed.
+Nav2 spins instead once the heading error passes rotate_to_heading_min_angle.
+
+
+10. SPIN SETTINGS
+
+spin_ramp_rate (default 0.25 effort per second)
+  Raise: starts spinning sooner, but breaks loose harder.
+  Lower: gentler start, but a longer wait.
+
+spin_run_ratio (default 0.8)
+  What: how much effort remains once rotation starts. Keeping it going takes
+        less force than starting it.
+  Raise: stays moving more easily, but may jump forward in rate at the start.
+  Lower: smoother, but may stall just after starting.
+
+spin_min_rate (default 0.2 rad/s)
+  Raise: smoother, as very slow spins stick and slip. Less fine control.
+  Lower: finer control, but may become jerky. Keep it below max_yaw_rate.
+
+breakaway_rate (default 0.08 rad/s)
+  What: gyro reading that confirms the spin has started.
+  Raise: effort keeps climbing longer before it counts as started: jolts.
+  Lower: reacts sooner, but gyro noise may trigger it falsely.
+  Keep above the gyro's noise when parked. Rarely needs changing.
+
+
+11. STOPPING AND DEADZONES
+
+speed_deadzone (default 0.03), yaw_deadzone (default 0.05)
+  Requests below these count as zero.
+  Raise: ignores tiny Nav2 corrections, but small commands get lost.
+  Lower: reacts to smaller commands, with more mode changes.
+  Note: a request with speed below speed_deadzone and any turn becomes a SPIN.
+
+stop_speed (default 0.05), stop_yaw_rate (default 0.08)
+  Below these the vehicle counts as stopped, and the brake may close.
+  Raise: stops sooner, but the brake closes with more motion left.
+  Lower: gentler on the gearbox, but takes longer to settle.
+
+stop_timeout_s (default 4.0)
+  Brakes anyway after this long. Raise if it brakes while still rolling.
+
+hold_effort (default 0.02)
+  Must open the brake without moving the vehicle. Keep it well below deadband.
+  Too high: creeps while stopping or preparing.
+
+
+12. SENSORS AND SAFETY (usually leave alone)
+
+speed_filter (0.5), gyro_filter (0.3)
+  Lower: smoother reading but more delay, which can cause oscillation.
+  Raise: faster reading but noisier, which makes the output jittery.
+  If output is jittery with low kp, lower the filter slightly.
+
+stall_s (3.0)        Raise if it faults during a slow heavy start.
+wrong_way_s (0.7)    Raise only if brief rollback gives false faults.
+fault_clear_s (1.0)  Idle time needed to clear SENSOR_STALE.
+odm_timeout_s (0.3), imu_timeout_s (0.2), ekf_timeout_s (0.2), sts_timeout_s (1.0)
+  Raise only after checking the real rates with ros2 topic hz.
+  Longer timeouts mean the vehicle runs blind for longer.
+
+
+13. SYMPTOM GUIDE
+
+  What you see                         Try first
+  -----------------------------------  ---------------------------------------
+  Surging at steady speed              Lower kp_speed, then ki_speed
+  Below target speed for a long time   Raise ki_speed, check max_effort_arc
+  Jumps past target when pulling away  Lower speed_ff or deadband
+  Hesitates, then moves suddenly       Raise deadband
+  Weaves on a straight path            Lower kp_yaw, then yaw_ff
+  Runs wide on curves                  Raise yaw_ff or ki_yaw
+  Turns too hard into curves           Lower yaw_ff
+  Spin start is slow                   Raise spin_breakaway_init, spin_ramp_rate
+  Spin start jolts                     Lower spin_ramp_rate, spin_run_ratio
+  Spin pulses or judders               Lower kp_yaw, raise spin_min_rate
+  Spin overshoots                      Lower max_yaw_rate, ki_yaw, yaw_accel_limit
+  ARC_STALL or SPIN_STALL              Check brake, then raise max_effort_*
+  WRONG_TURN_SIGN                      Stop tuning: redo signs (step 1)
+  Long pause before moving             Lower prepare_s
+  Motor strains at start                Raise prepare_s
+
+
+14. FINISHED WHEN
+
+  - Speed settles within about 0.05 m/s of the request with no surging.
+  - Turn rate settles within about 0.05 rad/s, both directions, in ARC and SPIN.
+  - Same behaviour empty and at full load, without changing the file.
+  - No fault in 10 minutes of normal driving.
+
+Keep a copy of bridge.yaml each time you reach a good result.

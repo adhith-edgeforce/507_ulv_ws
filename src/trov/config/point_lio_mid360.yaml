@@ -1,0 +1,81 @@
+# =============================================================================
+# point_lio_mid360.yaml  --  Point-LIO config for TROV + Livox MID360S
+# =============================================================================
+# Derived from point_lio/config/mid360.yaml. This is the THIRD odometry
+# backup. Point-LIO publishes /aft_mapped_to_init (camera_init -> body, where
+# `body` is the IMU frame); lio_odom_bridge.py converts that into the standard
+# odom -> base_link TF + /odometry/filtered.
+#
+# Inputs:  /livox/lidar (Livox CustomMsg) + /livox/imu  (MID360 internal IMU)
+# =============================================================================
+/**:
+    ros__parameters:
+        use_imu_as_input: False
+        prop_at_freq_of_imu: True
+        check_satu: True
+        init_map_size: 10
+        point_filter_num: 4
+        space_down_sample: True
+        filter_size_surf: 0.5
+        filter_size_map: 0.5
+        ivox_nearby_type: 6
+        runtime_pos_log_enable: False
+
+        common:
+            lid_topic: "/livox/lidar"
+            imu_topic: "/livox/imu"
+            con_frame: False
+            con_frame_num: 1
+            cut_frame: False
+            cut_frame_time_interval: 0.1
+            time_diff_lidar_to_imu: 0.0
+
+        preprocess:
+            lidar_type: 1                # 1 = Livox serial LiDAR (MID360)
+            scan_line: 4
+            timestamp_unit: 3            # 3 = nanosecond
+            blind: 0.5
+
+        mapping:
+            imu_en: True
+            extrinsic_est_en: False
+            imu_time_inte: 0.005
+            lidar_time_inte: 0.1
+            satu_acc: 3.0
+            satu_gyro: 35.0
+            acc_norm: 1.0
+            lidar_meas_cov: 0.01
+            acc_cov_output: 500.0
+            gyr_cov_output: 1000.0
+            b_acc_cov: 0.0001
+            b_gyr_cov: 0.0001
+            imu_meas_acc_cov: 0.01
+            imu_meas_omg_cov: 0.01
+            gyr_cov_input: 0.01
+            acc_cov_input: 0.1
+            plane_thr: 0.1
+            match_s: 81.0
+            ivox_grid_resolution: 2.0
+            gravity: [ 0.0, 0.0, -9.810 ]
+            gravity_init: [ 0.0, 0.0, -9.810 ]
+            # Livox MID360 datasheet IMU extrinsic (IMU expressed in lidar frame).
+            extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
+            extrinsic_R: [ 1.0, 0.0, 0.0,
+                           0.0, 1.0, 0.0,
+                           0.0, 0.0, 1.0 ]
+
+        odometry:
+            publish_odometry_without_downsample: False
+
+        publish:
+            path_en: False               # odometry runtime: keep the bus light
+            scan_publish_en: True
+            scan_bodyframe_pub_en: False
+            # Point-LIO broadcasts camera_init -> aft_mapped on /tf. That is a
+            # SEPARATE subtree from odom -> base_link (owned by lio_odom_bridge),
+            # so there is no TF conflict. Leave on for debugging/visualisation.
+            tf_send_en: True
+
+        pcd_save:
+            pcd_save_en: False
+            interval: -1

@@ -1,0 +1,123 @@
+
+ekf_filter_node_odom:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true
+    publish_tf: true
+    publish_acceleration: false
+    print_diagnostics: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    # Wheel odometry from your ESP32 bridge
+    odom0: /wheel/odom
+
+    # State order:
+    # [X, Y, Z,
+    #  roll, pitch, yaw,
+    #  Vx, Vy, Vz,
+    #  Vroll, Vpitch, Vyaw,
+    #  Ax, Ay, Az]
+    #
+    # X       false: wheel odom position is integrated from encoders;
+    #                don't fuse it separately when using wheel velocity.
+    # Y       false: same reason as X.
+    # Z       false: 2D ground rover.
+    # roll    false: use IMU for orientation.
+    # pitch   false: use IMU for orientation.
+    # yaw     false: IMU provides yaw; avoid duplicate wheel yaw.
+    # Vx      true:  forward velocity from wheel encoders.
+    # Vy      false: skid-steer lateral velocity is not directly measured.
+    # Vz      false: 2D rover.
+    # Vroll   false: not needed for planar motion.
+    # Vpitch  false: not needed for planar motion.
+    # Vyaw    true:  yaw rate derived from left/right wheel encoders.
+    # Ax/Ay/Az false: no wheel acceleration measurement.
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, true,
+                   false, false, false]
+
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+
+    # IMU
+    imu0: /imu/data
+
+    # Same 15-state order:
+    # [X, Y, Z,
+    #  roll, pitch, yaw,
+    #  Vx, Vy, Vz,
+    #  Vroll, Vpitch, Vyaw,
+    #  Ax, Ay, Az]
+    #
+    # X/Y/Z     false: IMU does not directly measure position.
+    # roll      false: optional; disabled for 2D operation.
+    # pitch     false: optional; disabled for 2D operation.
+    # yaw       true:  absolute heading from the IMU orientation estimate.
+    # Vx/Vy/Vz  false: linear velocity not used from this IMU.
+    # Vroll     false: not needed for planar motion.
+    # Vpitch    false: not needed for planar motion.
+    # Vyaw      true:  gyro angular velocity about the Z axis.
+    # Ax/Ay/Az  false: acceleration not fused in this configuration.
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 20
+
+    # Set true only if the IMU supplies acceleration that includes gravity
+    # and you want robot_localization to remove it.
+    # Currently disabled because acceleration is not being fused.
+    imu0_remove_gravitational_acceleration: false
+
+
+ekf_filter_node_map:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true
+
+    # Local EKF owns odom -> base_link.
+    # This filter must not publish a duplicate TF.
+    publish_tf: false
+    publish_acceleration: false
+    print_diagnostics: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: map
+
+    # Local EKF output only.
+    # This is not a true global correction without an independent
+    # global pose source, such as GPS or map-based localization.
+    odom0: /odometry/filtered
+
+    # [X, Y, Z,
+    #  roll, pitch, yaw,
+    #  Vx, Vy, Vz,
+    #  Vroll, Vpitch, Vyaw,
+    #  Ax, Ay, Az]
+    #
+    # Fuses the local EKF's planar position, yaw, forward velocity,
+    # and yaw rate into this second estimate.
+    odom0_config: [true,  true,  false,
+                   false, false, true,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10

@@ -1,0 +1,277 @@
+# =============================================================================
+# lidarslam_mapping.yaml  --  lidar_slam_ros2 (LIDAR SLAM) mapping for TROV
+# =============================================================================
+# Two nodes:
+#   scan_matcher      (pkg scanmatcher)        -- front-end scan matching
+#   graph_based_slam  (pkg graph_based_slam)   -- back-end loop closure
+#
+# Input cloud: /input_cloud  (remapped to /livox/points in mapping.launch.py),
+# i.e. the PointCloud2 produced by the livox_to_pointcloud2 relay.
+# Frames: map -> odom -> base_link. The scan matcher owns the map frame while
+# mapping. Build the map by driving the robot, then save:
+#     ros2 service call /map_save std_srvs/srv/Empty
+# which writes map.pcd into the directory the SLAM was launched from.
+#
+# HOW THE TWO HALVES INTERACT
+#   scan_matcher is the FRONT END: it registers each new scan against a small
+#   running target built from the last `num_targeted_cloud` keyframes, and
+#   publishes /current_pose, /path and the live /map. It is fast but has NO
+#   global memory, so it slowly DRIFTS -> "double walls" when you loop back.
+#   graph_based_slam is the BACK END: it watches the keyframes, detects when
+#   you have returned to an earlier place, and re-optimizes the whole pose
+#   graph to pull the drift out. Its corrected output is /modified_map and
+#   /modified_path -- that corrected cloud is what /map_save writes. So judge
+#   quality from /modified_map, not /map.
+#
+# GENERAL TUNING RULE OF THUMB
+#   Smaller voxels / resolutions + more points  = more accurate, slower, more RAM.
+#   Larger  voxels / resolutions + fewer points = faster, coarser, more drift.
+#   The MID360 is a SPARSE, non-repetitive-scan lidar, so values here are a bit
+#   coarser than you would use for a dense 64-beam spinning lidar.
+# =============================================================================
+
+scan_matcher:
+  ros__parameters:
+    # Use the Gazebo /clock. REQUIRED in sim: lidar clouds and TF are stamped in
+    # sim time, so the node must match or TF/timers break and no map is built.
+    # mapping.launch.py overrides this for both nodes from its use_sim_time
+    # argument: default true for sim, pass use_sim_time:=false on the real robot.
+    use_sim_time: false
+    # --- Frames (REP-105) -----------------------------------------------------
+    # global_frame_id : the map/world frame this node builds and localizes in.
+    # robot_frame_id  : the body frame the pose is reported for. NOTE: this node
+    #                   publishes global_frame_id -> robot_frame_id DIRECTLY
+    #                   (map -> base_link), so it assumes it is the ONLY thing
+    #                   parenting base_link. If another node also publishes
+    #                   odom -> base_link (e.g. a sim diff-drive or an EKF),
+    #                   base_link gets two parents and the TF tree breaks.
+    # odom_frame_id   : only consulted when use_odom:true (see below); it is NOT
+    #                   used in the TF this node outputs.
+    global_frame_id: "map"
+    robot_frame_id: "base_link"
+    odom_frame_id: "odom"
+
+    # --- Registration engine --------------------------------------------------
+    # registration_method : "NDT" or "GICP". This is the core scan-to-map aligner.
+    #   NDT  = voxelizes the target into gaussians; robust and fast, but at coarse
+    #          resolution it is "soft" and lets rotation slip -> double walls.
+    #   GICP = plane-to-plane ICP; usually MORE ACCURATE on structured indoor
+    #          scenes (walls, corridors) and the first thing to try if the map
+    #          smears, at some CPU cost. When GICP is selected, ndt_resolution is
+    #          ignored and gicp_corr_dist_threshold applies instead.
+    registration_method: "NDT"
+
+    # ndt_resolution : NDT voxel size in metres (only used when method == NDT).
+    #   LOWER (e.g. 0.5) -> sharper cost surface, tighter alignment, less drift,
+    #                       but needs enough points per voxel or it gets noisy;
+    #                       slower and more memory.
+    #   HIGHER (e.g. 2.0) -> smoother/looser fit, faster, but under-constrains
+    #                        rotation -> the classic cause of double walls.
+    #   Pairs with vg_size_for_input: do not voxel-filter the scan coarser than
+    #   this, or voxels end up nearly empty. Indoors try 0.5-1.0; outdoors 1.0-2.0.
+    ndt_resolution: 1.5  #1.0
+
+    # ndt_num_threads : OpenMP threads for NDT. 0 = use all cores. A small fixed
+    #   number (e.g. 4) leaves CPU for the rest of the stack. No effect on map
+    #   quality, only on speed.
+    ndt_num_threads: 8 #4
+
+    # gicp_corr_dist_threshold : max correspondence distance [m] for GICP (only
+    #   used when method == GICP). It is GICP's "capture range".
+    #   LOWER  -> rejects far correspondences: more precise once close, but can
+    #             fail to converge if the initial guess is off (fast motion).
+    #   HIGHER -> tolerates a worse initial guess, but may latch onto wrong
+    #             structure. Raise it if GICP loses tracking during quick turns.
+    gicp_corr_dist_threshold: 5.0
+
+    # --- Keyframing -----------------------------------------------------------
+    # trans_for_mapupdate : distance [m] the robot must travel before a new
+    #   keyframe/submap is added and the registration target is refreshed.
+    #   THIS IS THE SINGLE BIGGEST LEVER WHEN YOU HAVE NO ODOM PRIOR. The front
+    #   end's initial guess for each scan is just the previous pose (no motion
+    #   model), so the smaller this gap, the less the aligner has to "reach" and
+    #   the less it diverges.
+    #   LOWER (e.g. 0.5) -> denser keyframes, far less drift/double-walling, more
+    #                       submaps = more CPU/RAM and a heavier pose graph.
+    #   HIGHER (e.g. 2.0) -> lighter, but bigger jumps between frames -> drift.
+    #   Pairs with num_targeted_cloud (below): together they set how much local
+    #   context the front end matches against.
+    trans_for_mapupdate: 0.5
+
+    # --- Downsampling (voxel grids) ------------------------------------------
+    # vg_size_for_input : leaf size [m] applied to the incoming scan AND to the
+    #   running target before registration. Controls how many points the aligner
+    #   actually sees.
+    #   LOWER (e.g. 0.15) -> keeps more geometry = better-constrained fit = less
+    #                        drift, but slower per scan.
+    #   HIGHER (e.g. 0.4) -> faster but throws away structure -> weaker alignment.
+    #   Keep it <= ndt_resolution so NDT voxels stay populated.
+    vg_size_for_input: 0.1 #0.25
+
+    # vg_size_for_map : leaf size [m] for the points STORED into each submap /
+    #   the published map. Governs final map detail and memory.
+    #   LOWER  -> crisper map, much more RAM and bigger .pcd on save.
+    #   HIGHER -> lighter map, loses fine detail. Usually set finer than
+    #   vg_size_for_input because the stored map is the deliverable.
+    vg_size_for_map: 0.05
+
+    # --- Range filter ---------------------------------------------------------
+    # use_min_max_filter : enable the radial (XY-distance) crop below.
+    # scan_min_range : drop returns closer than this [m] -> removes the robot
+    #   body / self-hits and near-field noise. Raise if you see a blob of points
+    #   on the robot; lower only if your lidar is mounted very close to geometry.
+    # scan_max_range : drop returns farther than this [m]. The MID360 is sparse
+    #   at long range, and far points are noisy and unstable for registration.
+    #   LOWER (e.g. 40) indoors -> cleaner, more reliable matching.
+    #   HIGHER (e.g. 100) outdoors/large halls -> more context, but noisier.
+    use_min_max_filter: true
+    scan_min_range: 0.8
+    scan_max_range: 80.0
+
+    # --- Height filter (added locally to scanmatcher, 2026-11-02) --------------
+    # Keeps only points with min_height < z < max_height in robot_frame_id
+    # (base_link). Purpose: drop FLOOR returns. Floor points are ~40% of each
+    # scan and form rings that move with the robot, which pulls NDT towards
+    # "no motion" where walls give little constraint (measured 4.5 m slip).
+    # In this robot base_link is at ground level, floor returns are within
+    # +-3 cm of z=0; 0.15 leaves margin for body pitch. On the REAL robot,
+    # re-check where base_link sits relative to the floor and adjust.
+    # Also removes the floor from /map (walls/objects only).
+    use_height_filter: true
+    min_height: 0.15
+    max_height: 100.0
+
+    # scan_period : one lidar sweep duration [s] (10 Hz -> 0.1). Used for motion
+    #   de-skew and only really matters when use_imu:true. Set it to match your
+    #   actual lidar frame rate.
+    scan_period: 0.1
+
+    # map_publish_period : how often [s] the FULL accumulated /map is republished.
+    #   Purely cosmetic / bandwidth: LOWER = smoother RViz updates but more CPU
+    #   and network; HIGHER = lighter. Does not affect mapping accuracy.
+    map_publish_period: 15.0
+
+    # num_targeted_cloud : how many recent submaps are fused into the target the
+    #   new scan is registered against (the front end's short-term memory).
+    #   HIGHER (e.g. 15-20) -> richer local context = steadier tracking, less
+    #                          drift, but slower and more RAM.
+    #   LOWER  (e.g. 5)     -> cheaper but thinner target = easier to lose lock.
+    #   Pairs with trans_for_mapupdate: these two set the physical SIZE of the
+    #   local target window (count x spacing).
+    num_targeted_cloud: 30 #10
+
+    # --- Initial pose ---------------------------------------------------------
+    # set_initial_pose : if true, seed the map origin at construction from the
+    #   initial_pose_* values below (no need to publish /initial_pose). For pure
+    #   mapping you almost always want true at identity -> the map simply starts
+    #   where the robot is. If false, the node waits for a PoseStamped on
+    #   /initial_pose before it begins -- that mode is for resuming/relocalizing,
+    #   not for a fresh map.
+    set_initial_pose: true
+    initial_pose_x: 0.0
+    initial_pose_y: 0.0
+    initial_pose_z: 0.0
+    initial_pose_qx: 0.0
+    initial_pose_qy: 0.0
+    initial_pose_qz: 0.0
+    initial_pose_qw: 1.0
+
+    # --- Sensor fusion toggles ------------------------------------------------
+    # use_imu : feed an Imu (topic "imu") into LIDAR DE-SKEW only. It removes
+    #   motion smearing within a sweep; it does NOT give registration a motion
+    #   prior and will NOT fix drift/double walls. Turn on only if the map smears
+    #   specifically during fast rotation, and only if the cloud carries per-point
+    #   timestamps and the IMU has a valid fused orientation. Off = most robust.
+    use_imu: false
+
+    # use_odom : if true, look up odom_frame_id -> robot_frame_id from TF each
+    #   scan and use the delta as the registration's initial guess (a real motion
+    #   prior -> the strongest cure for double walls). REQUIRES an external
+    #   odom->base_link TF. BUT this node still publishes map->base_link, so that
+    #   external odom->base_link makes base_link double-parented -> broken TF tree
+    #   unless the front end is patched to emit map->odom. Leave false unless you
+    #   have resolved that ownership. See use_imu -- these are independent.
+    #   RESOLVED below via publish_tf:false: wheel odom owns odom->base_link.
+    use_odom: true
+
+    # publish_tf : if true, this node broadcasts map->base_link (hardcoded).
+    #   That conflicts with an external odom->base_link (two parents). With
+    #   use_odom:true it MUST be false. The SLAM pose is still available on
+    #   /current_pose and /path, and /map is published in the map frame.
+    #   mapping.launch.py publishes a placeholder identity map->odom so the TF
+    #   tree stays connected (map->odom->base_link->lidar_link).
+    publish_tf: false
+
+    # debug_flag : verbose per-scan console output (pose, align time, submap
+    #   count). Handy while tuning; leave false for normal runs.
+    debug_flag: false
+
+
+graph_based_slam:
+  ros__parameters:
+    # Use the Gazebo /clock (see scan_matcher note above). Must match in sim.
+    use_sim_time: false
+    # --- Loop-closure registration -------------------------------------------
+    # registration_method : aligner used to verify a loop candidate (NDT or GICP).
+    #   GICP is the usual choice here: loop closures must be accurate, and GICP's
+    #   fitness score is a clean accept/reject signal (see threshold below).
+    # ndt_resolution : NDT voxel size for loop matching (used only if method==NDT).
+    # voxel_leaf_size : downsample [m] applied to the loop target cloud before
+    #   matching. LOWER = more accurate loop alignment, slower; HIGHER = faster,
+    #   coarser. Independent of the front end's voxel sizes.
+    registration_method: "GICP"   # was NDT. Tuned 2026-11-02 on bags/sim_lap1: NDT@2.0 loop matches were ~0.2-0.3 m off and made the map WORSE; GICP made it better (map err 0.13 -> 0.04 m mean)
+    ndt_resolution: 2.0 #1.0
+    voxel_leaf_size: 0.2
+
+    # loop_detection_period : how often [ms] to run loop detection. LOWER =
+    #   catches loops sooner / corrects drift more promptly, more CPU; HIGHER =
+    #   lighter but closures land later. 1000-3000 ms is typical.
+    loop_detection_period: 500 #3000
+
+    # threshold_loop_closure_score : max registration fitness (mean squared
+    #   correspondence error) to ACCEPT a loop. This is the safety gate.
+    #   LOWER (e.g. 1.0) -> stricter: only very confident closures; fewer false
+    #                       loops that would otherwise fold the map wrongly.
+    #   HIGHER (e.g. 2.0) -> accepts looser matches: closes more loops but risks a
+    #                        bad closure warping the whole map. Tighten this first
+    #                        if loop closures ever yank the map into a wrong shape.
+    threshold_loop_closure_score: 0.3   # was 1.5. True revisits scored 0.02-0.2; 1.5 accepted weak matches
+
+    # distance_loop_closure : minimum distance [m] TRAVELLED ALONG THE PATH since
+    #   a past keyframe before it may be treated as a loop candidate. Stops the
+    #   back end from "closing" against scans you just drove past.
+    #   LOWER -> detects small loops sooner, but more false-positive risk.
+    #   HIGHER -> only closes after genuine long excursions. Set it below the
+    #   perimeter of the smallest loop you actually drive, or loops never close.
+    distance_loop_closure: 15.0   # was 10.0. Must have travelled >15 m since that place
+
+    # range_of_searching_loop_closure : Euclidean radius [m] within which a past
+    #   keyframe counts as "the same place". This must be able to span your
+    #   ACCUMULATED DRIFT: if the front end has drifted 5 m by the time you
+    #   return, a 2 m search radius will never recognize the loop.
+    #   HIGHER -> tolerates more drift when recognizing revisits, but more false
+    #             candidates; LOWER -> needs low drift to work. Raise this if you
+    #             visibly return to the start but no closure fires.
+    range_of_searching_loop_closure: 3.0   # was 20.0. Only REVISITS (within 3 m). At 20 m every submap 10 m back on the same path was "closed" (100 fake closures per lap)
+
+    # search_submap_num : half-window of neighbouring keyframes fused around the
+    #   best candidate to build the loop target (target spans 2N+1 submaps).
+    #   HIGHER -> bigger, denser target = more robust loop matching, slower.
+    #   LOWER  -> sparser target = faster but easier to mis-match.
+    search_submap_num: 2
+
+    # num_adjacent_pose_cnstraints : how many sequential (odometry) edges link
+    #   each pose to its predecessors in the graph -- the backbone stiffness.
+    #   HIGHER -> stiffer graph, trusts the trajectory chain more: smoother but
+    #             resists deforming to absorb a loop closure.
+    #   LOWER  -> more flexible: closures snap into place more easily but the
+    #             graph is noisier. 5 is a sane default.
+    num_adjacent_pose_cnstraints: 5
+
+    # use_save_map_in_loop : if true, rewrite the map to disk on every loop
+    #   closure -- expensive and stutters mapping. Leave false and save once at
+    #   the end with the /map_save service.
+    use_save_map_in_loop: false
+
+    # debug_flag : verbose back-end logging. Leave false for normal runs.
+    debug_flag: false

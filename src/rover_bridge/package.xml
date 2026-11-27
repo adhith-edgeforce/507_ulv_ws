@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>rover_bridge</name>
+  <version>2.0.0</version>
+  <description>Bidirectional bridge: ROS2 cmd_vel to ESP32 ($CMD), ESP32 encoder ($ODM) to /odom, ESP32 status ($STS) to /rover_status</description>
+  <maintainer email="akashsingh1582003@gmail.com">Akash Singh</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_srvs</depend>
+  <exec_depend>python3-serial</exec_depend>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

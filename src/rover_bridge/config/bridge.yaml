@@ -1,0 +1,39 @@
+# 507 ULV closed-loop bridge settings. Values marked MEASURE are starting guesses.
+closed_loop_bridge:
+  ros__parameters:
+    serial_port: /dev/ttyTHS1
+    baud_rate: 115200
+    timeout_ms: 500
+    send_rate_hz: 20.0
+
+    wheel_radius: 0.217          # 2026-11-07: was 0.23; encoders read 6% high vs the localizer over 72 m
+    wheel_base: 1.0
+    ticks_per_rev: 2400
+
+    control_mode: closed_loop     # closed_loop | open_loop
+    feedback_source: raw          # raw (encoders + gyro) | ekf
+    invert_turn: false            # set by the wheels-off test
+    gyro_sign: 1.0                # -1.0 if the IMU is mounted upside down
+
+    # Limits
+    max_speed: 0.7
+    max_yaw_rate: 0.8
+    max_arc_yaw_rate: 0.6
+    accel_limit: 0.6             # 2026-11-07 delivery runs: was 0.4, 0.8-1.35 s start delay
+    yaw_accel_limit: 1.0
+    max_effort_arc: 0.7
+    max_effort_spin: 0.8
+
+    # MEASURE on the vehicle, see CLOSED_LOOP_GUIDE.txt
+    deadband: 0.07               # 2026-11-07 open-loop test, was 0.10 (guess)
+    speed_ff: 0.28               # 2026-11-07 open-loop test, was 0.6 (guess)
+    yaw_ff: 0.7                  # 2026-11-07 closed-loop arcs measured 0.64-0.75, was 0.35 (guess)
+    arc_left_scale: 1.16         # 2026-11-07: left needs ~16% more effort when straight (ARC forward only)
+    spin_breakaway_init: 0.40    # 2026-11-07: no spin at 0.25, spins at 0.47; was 0.25
+    prepare_s: 0.4
+
+    # Gains: tune with full load on the real surface
+    kp_speed: 0.4
+    ki_speed: 0.4
+    kp_yaw: 0.2                  # 2026-11-07 delivery runs: was 0.3, right-curve stick-slip cycle
+    ki_yaw: 0.3                  # 2026-11-07 delivery runs: was 0.5

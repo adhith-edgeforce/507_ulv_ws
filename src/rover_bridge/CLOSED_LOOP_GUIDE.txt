@@ -1,0 +1,69 @@
+507 ULV - CLOSED-LOOP BRIDGE GUIDE
+
+Node: closed_loop_bridge. The old cmd_vel_bridge is unchanged. Run only one,
+because they share the serial port.
+
+Tested so far: unit tests and a simulated ESP32 and vehicle only.
+Nothing here has run on the real vehicle. The values in config/bridge.yaml
+marked MEASURE are guesses. Keep the RC transmitter in hand for every test.
+
+START ORDER (one terminal each)
+  ros2 launch hwt605_driver_fast hwt605.launch.py
+  ros2 launch rover_bridge closed_loop_bridge_launch.py
+  ros2 launch trov bringup.launch.py odom_source:=fastlio
+  ros2 launch trov navigation.launch.py
+
+With odom_source:=ekf or ekf_pointlio, start the bridge with publish_tf:=false.
+feedback_source:=ekf only works with those two sources. If EKF data is unusable
+the bridge falls back to encoders + gyro and logs a warning.
+
+WATCH
+  ros2 topic echo /drive/status
+  ros2 bag record /cmd_vel /drive/debug /drive/status /imu/data /wheel/odom
+  /drive/debug order: v_ref, v_meas, w_ref, w_meas, left, right, throttle, yaw
+
+STEP 1 - WHEELS OFF THE GROUND (use open_loop: the gyro cannot see rotation here)
+  ros2 launch rover_bridge closed_loop_bridge_launch.py control_mode:=open_loop
+  ARM, AUTO, then:
+  ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{angular: {z: 0.2}}"
+  Expected: RIGHT side forward, LEFT side backward (a left turn).
+  If reversed, set invert_turn: true in bridge.yaml.
+  Then send linear.x 0.2: /wheel/odom twist linear.x must be positive.
+
+STEP 2 - ON THE GROUND, CHECK THE GYRO
+  Turn LEFT by RC. /imu/data angular_velocity.z must be positive.
+  If negative, set gyro_sign: -1.0.
+
+STEP 2B - DRIVE BY RC WITH THE MONITOR (no motor commands from the Jetson)
+  Stop any bridge first. The monitor runs alone: it reads the ESP32 serial port
+  itself and starts the IMU driver if needed.
+  ros2 run rover_bridge drive_monitor --ros-args -p label:=empty
+  Run it once empty and once at full load. Each run is saved in ~/507_drive_logs.
+  It gives top speed, top turn rate, encoder distance and gyro checks.
+  Drive a taped 10 m line, then press m to check the encoders.
+
+STEP 3 - MEASURE (open_loop, empty, then full load)
+  deadband    : effort at which the vehicle just starts rolling.
+                In open_loop, effort = linear.x / max_speed.
+  speed_ff    : (effort - deadband) / steady speed.
+  spin_breakaway_init : effort at which an in-place spin just starts.
+  prepare_s   : time for the brake to fully open.
+
+STEP 4 - CLOSED LOOP, LOW SPEED, EMPTY, THEN FULL LOAD
+  linear.x 0.2, then a slow arc, then angular.z 0.3 with linear.x 0.
+  Oscillating or surging: lower kp and ki (chain slack makes this likely).
+  Slow to reach the target: raise ki.
+  Spin overshoots when stopping: lower max_yaw_rate.
+
+FAULTS
+  SENSOR_STALE      $ODM or /imu/data stopped. Clears after 1 s of no command.
+  ARC_STALL         Full effort, no movement. Toggle out of AUTO to clear.
+  SPIN_STALL        Cannot rotate at max_effort_spin: load or surface too hard,
+                    or the brake did not open. Toggle out of AUTO to clear.
+  WRONG_TURN_SIGN   Turning the opposite way: see steps 1 and 2.
+  WRONG_SPEED_SIGN  Encoders read backwards.
+
+NOT IN THE PATH YET (by choice, for autonomy testing)
+  The bridge listens to raw /cmd_vel. The collision monitor and velocity smoother
+  are not in the path, so nothing stops the vehicle for an obstacle except the
+  operator. Keep the RC disarm ready.

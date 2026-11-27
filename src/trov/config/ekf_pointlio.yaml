@@ -1,0 +1,93 @@
+# =============================================================================
+# ekf_pointlio.yaml  --  EKF fusing Point-LIO + external IMU + wheel encoders
+# =============================================================================
+# Odometry OPTION 4 of 4 -- lidar-inertial pose fused with dead-reckoning.
+#
+# This is a single robot_localization EKF that fuses three complementary
+# sources into one continuous odom -> base_link estimate. It OWNS the
+# odom -> base_link TF and publishes /odometry/filtered, exactly like the other
+# three odometry options, so it is drop-in swappable with them.
+#
+#   odom0 = /pointlio/odom   Point-LIO absolute pose (X, Y, yaw).
+#                            Produced by lio_odom_bridge.py from Point-LIO's
+#                            /aft_mapped_to_init, re-origined to identity and
+#                            flattened to 2D. Point-LIO publishes a ZERO
+#                            covariance, so the bridge injects a fixed diagonal
+#                            (pose_covariance_diagonal) -- without it the EKF
+#                            would treat the pose as infinitely certain and
+#                            ignore the wheel + IMU entirely.
+#   odom1 = /wheel/odom      Wheel encoders (rover_bridge) -> forward velocity
+#                            Vx only. Skid-steer wheel pose/yaw are NOT fused
+#                            (they slip badly and Point-LIO owns absolute pose).
+#   imu0  = /imu/data        External hwt605 IMU -> yaw RATE (gyro) only.
+#                            Absolute yaw is NOT fused here: Point-LIO is the
+#                            single absolute-heading anchor, so two absolute
+#                            yaw sources cannot fight. (To add IMU absolute yaw,
+#                            set the yaw entry in imu0_config to true.)
+#
+# Why fuse at all when Point-LIO already gives a good pose?  The wheel + gyro
+# provide a high-rate motion model that carries the estimate between Point-LIO
+# updates (10 Hz) and keeps odometry alive through lidar degradation -- open
+# spaces, feature-poor corridors, glass, dust. Point-LIO keeps it drift-free.
+#
+# NOTE: single EKF only. Without GPS, lidar_localization_ros2 owns map -> odom.
+# The wheel bridge (rover_bridge) must run with publish_tf:=false here, since
+# THIS node owns odom -> base_link.
+# =============================================================================
+
+ekf_filter_node:
+  ros__parameters:
+    frequency: 50.0               # output rate (> Point-LIO's 10 Hz pose rate)
+    sensor_timeout: 0.2
+    two_d_mode: true              # ground rover -> planar
+    publish_tf: true              # this node owns odom -> base_link
+    publish_acceleration: false
+    print_diagnostics: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom             # local filter: output is in the odom frame
+
+    # --- Point-LIO absolute pose (bridge -> /pointlio/odom) -------------------
+    # State order:
+    #   [X, Y, Z,  roll, pitch, yaw,  Vx, Vy, Vz,  Vroll, Vpitch, Vyaw,  Ax, Ay, Az]
+    # Fuse absolute X, Y and yaw. Z/roll/pitch are dropped by two_d_mode.
+    odom0: /pointlio/odom
+    odom0_config: [true,  true,  false,
+                   false, false, true,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false]
+    odom0_differential: false     # absolute pose; bridge already zero-origins it
+    odom0_relative: false
+    odom0_queue_size: 10
+    odom0_nodelay: true
+
+    # --- Wheel encoders (rover_bridge -> /wheel/odom) ------------------------
+    # Fuse forward velocity only. Wheel pose is dead-reckoned (don't fuse), and
+    # skid-steer yaw-rate from wheels is unreliable (gyro is used instead).
+    odom1: /wheel/odom
+    odom1_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, false,
+                   false, false, false]
+    odom1_differential: false
+    odom1_relative: false
+    odom1_queue_size: 10
+    odom1_nodelay: true
+
+    # --- External IMU (hwt605 -> imu/data) -----------------------------------
+    # Fuse yaw RATE only. Point-LIO is the absolute-yaw anchor. (Set the yaw
+    # column below to true to also fuse the IMU's absolute heading.)
+    imu0: /imu/data
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 20
+    imu0_remove_gravitational_acceleration: true

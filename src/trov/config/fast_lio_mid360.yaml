@@ -1,0 +1,64 @@
+# =============================================================================
+# fast_lio_mid360.yaml  --  FAST-LIO2 config for TROV + Livox MID360S
+# =============================================================================
+# Derived from fast_lio/config/mid360.yaml. This is the PRIMARY odometry
+# source. FAST-LIO publishes /Odometry (camera_init -> body, where `body` is
+# the IMU frame); lio_odom_bridge.py converts that into the standard
+# odom -> base_link TF + /odometry/filtered.
+#
+# Inputs:  /livox/lidar (Livox CustomMsg) + /livox/imu  (MID360 internal IMU)
+# =============================================================================
+/**:
+    ros__parameters:
+        feature_extract_enable: false
+        point_filter_num: 3
+        max_iteration: 3
+        filter_size_surf: 0.5
+        filter_size_map: 0.5
+        cube_side_length: 1000.0
+        runtime_pos_log_enable: false
+        map_file_path: ""
+
+        common:
+            lid_topic:  "/livox/lidar"
+            imu_topic:  "/livox/imu"
+            time_sync_en: false
+            time_offset_lidar_to_imu: 0.0
+
+        preprocess:
+            lidar_type: 1                # 1 = Livox serial LiDAR (MID360)
+            scan_line:  4
+            blind: 0.5
+            timestamp_unit: 3            # 3 = nanosecond (Livox CustomMsg offset_time)
+            scan_rate: 10
+
+        mapping:
+            acc_cov: 0.1
+            gyr_cov: 0.1
+            b_acc_cov: 0.0001
+            b_gyr_cov: 0.0001
+            fov_degree:    360.0
+            det_range:     100.0
+            # Online LiDAR<->IMU extrinsic estimation. The MID360's internal IMU
+            # sits at a small fixed offset from the lidar optical centre; leaving
+            # this on lets FAST-LIO refine it. extrinsic_T/R below are the Livox
+            # MID360 datasheet defaults (IMU expressed in the lidar frame).
+            extrinsic_est_en:  true
+            extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
+            extrinsic_R: [ 1., 0., 0.,
+                           0., 1., 0.,
+                           0., 0., 1. ]
+
+        publish:
+            # Odometry-runtime settings: keep the bus light. Flip these on only
+            # when you want to eyeball clouds/paths in RViz.
+            path_en: false
+            effect_map_en: false
+            map_en: false               # don't republish the whole ikd-tree map
+            scan_publish_en:  true      # /cloud_registered (world frame)
+            dense_publish_en: false
+            scan_bodyframe_pub_en: true # /cloud_registered_body (body frame)
+
+        pcd_save:
+            pcd_save_en: false          # odometry, not mapping -> no PCD dump
+            interval: -1

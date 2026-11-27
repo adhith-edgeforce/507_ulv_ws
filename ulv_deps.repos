@@ -1,0 +1,37 @@
+repositories:
+  FAST_LIO_ROS2:
+    type: git
+    url: https://github.com/adhith-edgeforce/FAST_LIO_ROS2.git
+    version: 05289f71bf3bdcaefe13cdf1ef2a17c58d0233f0
+  Livox-SDK2:
+    type: git
+    url: https://github.com/Livox-SDK/Livox-SDK2.git
+    version: c0796f04c143143899c87a773d9f6b7136453c0b
+  Point-LIO:
+    type: git
+    url: https://github.com/adhith-edgeforce/Point-LIO.git
+    version: cfb5017c41923421f22f9d4f737650817c49505f
+  hwt605_485_imu_ros2_driver:
+    type: git
+    url: https://github.com/adhith-edgeforce/hwt605_485_imu_ros2_driver.git
+    version: da4be57a20f18652d07bbef07590e690d9188057
+  lidar_localization_ros2:
+    type: git
+    url: https://github.com/rsasaki0109/lidar_localization_ros2.git
+    version: a3e7cc183ae27ffff3303fe286b24b71242f0e10
+  lidar_slam_ros2:
+    type: git
+    url: https://github.com/adhith-edgeforce/lidar_slam.git
+    version: 15b20282d618b36c354bf2a4d3186bd1727b26a7
+  livox_ros_driver2:
+    type: git
+    url: https://github.com/Livox-SDK/livox_ros_driver2.git
+    version: 21445540f0d100dc86a7e6df312dd70bbdb4afdf
+  ndt_omp_ros2:
+    type: git
+    url: https://github.com/rsasaki0109/ndt_omp_ros2.git
+    version: 63bf15b965b71d3a53db1757abe8e31b6114372a
+  pointcloud_to_grid:
+    type: git
+    url: https://github.com/jkk-research/pointcloud_to_grid
+    version: 1d94a1cd0d50aa655e429adbdfac8ae78c3a53dd
