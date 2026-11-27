@@ -47,14 +47,14 @@ Five subsystems work together:
 | Component | Details | Role |
 |---|---|---|
 | Jetson Orin NX | ARM64, Ubuntu 20.04/22.04, JetPack | All compute: ROS 2, Nav2, UI, CCTV |
-| Livox Mid-360(S) | 3D LiDAR, 360° FoV, subnet 192.168.0.x | Point clouds for SLAM, localization, collision. Mounted 0.590 m above ground, 0.532 m forward of chassis centre, pitched 25° down, rear caged |
+| Livox Mid-360(S) | 3D LiDAR, 360° FoV, subnet 192.168.0.202 | Point clouds for SLAM, localization, collision. Mounted 0.590 m above ground, 0.532 m forward of chassis centre, pitched 25° down, rear caged |
 | HWT605 IMU | RS-485, 6-axis, frame `imu_link` | Inertial data for odometry EKF / Point-LIO |
 | Wheel encoders | 2400 counts/rev, 4 wheels | Wheel odometry via the drive bridge |
 | RadioMaster Pocket TX | ExpressLRS, 6-channel, 915 MHz, ~1 km link | Manual control; ARM (CH8) / AUTO (CH5) mode switches |
 | RadioMaster RP1 RX | On-board receiver | Receives TX commands, forwards to the motor-control MCU |
 | Motor controller | ESP32, UART `/dev/ttyTHS1` @ 115200, MCP4922 DAC → KLE drivers | 4-wheel skid steer; voltage-only drivers (no internal speed control), relay-based direction flip, mechanical relay-controlled brakes |
 | Wheels / drivetrain | Radius 0.217 m (measured; nameplate 0.23 m), wheel base 1.0 m, one motor + gearbox + chain per side | — |
-| IP camera | Mast-mounted, RTSP stream | CCTV live view and recording |
+| IP camera | Mast-mounted, RTSP stream | CCTV live view and recording | 192.168.0.250
 | Beacon light | Amber, on mast | ARM status indicator |
 | Buzzer | On chassis | AUTO-mode audible warning |
 | E-stop button | Rear right | Physical emergency stop |
