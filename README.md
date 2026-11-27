@@ -401,10 +401,10 @@ All three are enabled (start on boot) and run independently. The autonomy stack 
 | UI | `:5173` | Phone operator interface |
 | Rosbridge WS | `:9090` | ROS ↔ UI communication (WebSocket) |
 | Launcher HTTP | `:8077` | Stack start/stop control |
-| Camera RTSP | Camera IP (local) | Live video + recording |
+| Camera RTSP | Camera IP (local) | Live video + recording | 192.168.0.250
 | SSH | `:22` | Development access (`nvidia@192.168.1.11`) |
 | ExpressLRS | 915 MHz radio | TX ↔ RX manual control link (~1 km) |
-| Livox LiDAR | `192.168.0.x` subnet | Point cloud data |
+| Livox LiDAR | `192.168.0.11` subnet | Point cloud data |
 
 ## 18. Data Flow
 
